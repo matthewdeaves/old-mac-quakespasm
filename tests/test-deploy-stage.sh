@@ -36,7 +36,7 @@ probe () {  # name "<model> <sub> <proc>" "<rsync line>" "<want vars>"
 	if [ "$got" = "$4" ]; then ok "$1"; else bad "$1: got '$got', want '$4'"; fi
 }
 probe "G3 on Panther gets protocol 29" "PowerMac1,1 9 powerpc" "rsync  version 2.5.7  protocol version 29" "ppc750 yosemite 240 5 [--protocol=29]"
-probe "G4 on Tiger" "PowerMac3,1 10 powerpc" "rsync  version 2.6.9  protocol version 29" "ppc7400 sawtooth 120 2 []"
+probe "G4 on Tiger" "PowerMac3,1 10 powerpc" "rsync  version 2.6.9  protocol version 29" "ppc7400 sawtooth 180 3 []"
 probe "G5 with no overlay" "PowerMac11,2 100 powerpc" "rsync  version 2.6.9" "ppc970  110 3 []"
 probe "Intel Lion mini" "Macmini2,1 0 i386" "rsync  version 2.6.9" "x86_64 mini-intel 60 1 []"
 probe "Snow Leopard mini by model" "Macmini3,1 0 i386" "rsync  version 2.6.9" "x86_64 mini-sl 60 1 []"

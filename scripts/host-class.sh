@@ -22,7 +22,7 @@ EOT
 	case "$(echo "$out" | sed -n 2p)" in *"version 2.5"*) RSYNC_EXTRA="--protocol=29" ;; esac
 	case "$proc:$sub" in
 		powerpc:9)        ARCH_CFG=ppc750;  TIMEOUT=240; COOLDOWN=5 ;;
-		powerpc:10|powerpc:11) ARCH_CFG=ppc7400; TIMEOUT=120; COOLDOWN=2 ;;
+		powerpc:10|powerpc:11) ARCH_CFG=ppc7400; TIMEOUT=180; COOLDOWN=3 ;;  # the class max: a 500 MHz Sawtooth needs 180 s
 		powerpc:100)      ARCH_CFG=ppc970;  TIMEOUT=110; COOLDOWN=3 ;;
 		i386:*|x86_64:*)  ARCH_CFG=x86_64;  TIMEOUT=60;  COOLDOWN=1 ;;
 		*) echo "host-class: $h: unknown CPU '$proc' subtype '$sub'" >&2; return 1 ;;
