@@ -131,7 +131,8 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
     export BENCH_LOCK_CLAIM="${BENCH_LOCK_CLAIM:-$$.$(date +%s).${RANDOM:-0}}"
     if STAGE_HOST_RESOLVED="$("$REPO_ROOT/scripts/shared.sh" pick-bench-host.sh --acquire "$DMG_STAGE_HOST" "make-dmg stage" 2>/dev/null)"; then
       DMG_STAGE_HOST="$STAGE_HOST_RESOLVED"
-      trap '"$REPO_ROOT/scripts/shared.sh" pick-bench-host.sh --release "$DMG_STAGE_HOST" >/dev/null 2>&1 || echo "[make-dmg] warn: release of $DMG_STAGE_HOST failed" >&2' EXIT
+      trap '"$REPO_ROOT/scripts/shared.sh" pick-bench-host.sh --release "$DMG_STAGE_HOST" >/dev/null 2>&1 || echo "[make-dmg] warn: release of $DMG_STAGE_HOST failed" >&2
+        ssh $SSH_OPTS "$DMG_STAGE_HOST" "rm -f ~/.qs-clear-launch-quarantine.sh" >/dev/null 2>&1 || true' EXIT
       echo "[make-dmg] staging + shipping on $DMG_STAGE_HOST instead of this workstation"
 
       # shellcheck source=/dev/null
@@ -202,7 +203,7 @@ fi
 STAGE=$(mktemp -d -t qs-dmg.XXXXXX)
 REMOTE="/tmp/qs-dmg-$VERSION"   # scratch dir on DMG_HOST; removed by the EXIT trap, success or not
 _cleanup() {
-  rm -rf "$STAGE"
+  rm -rf "$STAGE" ~/.qs-clear-launch-quarantine.sh
   ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" >/dev/null 2>&1 || echo "[make-dmg] warn: could not remove $REMOTE on $DMG_HOST" >&2
 }
 trap _cleanup EXIT
@@ -251,7 +252,7 @@ A G4 on Panther and an Intel Mac on Snow Leopard should both work, but neither
 has been run on real hardware - there is no such machine here to try it on. The
 G5 line is a genuine floor, not an untested gap: its slice needs 10.5.
 
-32-bit-only Intel Macs (Core Duo / Core Solo) have no slice and cannot run this.
+32-bit Intel Macs (Core Solo / Core Duo) run the i386 slice on 10.4.11 Tiger or later (untested on hardware).
 On Apple Silicon the Intel slice runs under Rosetta 2; there is no native arm64
 slice.
 
@@ -316,17 +317,10 @@ License: GPL-2.0-or-later (see the project repo).
 EOF
 
 # ---- build the .dmg on a Mac, with END-TO-END content verification -------
-# CRITICAL (learned from the Q2 sister port - see MISTAKES.md 2026-05-31
-# "DMG byte-flip"): `hdiutil verify` only checks the UDIF container's *internal*
-# checksum - that the compressed blocks decompress to whatever was stored. It
-# does NOT verify that what was stored matches our source. A single byte flipped
-# anywhere in the rsync→hdiutil chain (e.g. a bad sector / RAM glitch on an old
-# build host) passes `hdiutil verify` and ships a corrupt binary. That exact
-# failure turned a register-save (stw r31) in Q2's ppc7400 slice into an illegal
-# 64-bit opcode → EXC_PPC_PRIVINST → instant crash on every G4, while deploy.sh
-# (which ships the fat binary directly, no DMG) was fine. So: after building,
-# mount the finished image and md5 the actual binaries inside it against the
-# source. Retry on mismatch; fail loud if it can't be made clean.
+# `hdiutil verify` only checks the container's own checksum, not that the
+# stored bytes match our source (BUGFIXES.md 2026-11-29 "DMG byte-flip"). So
+# mount the finished image and md5 the binaries inside it against the source;
+# retry on mismatch, fail loud if it can't be made clean.
 # Panther ships rsync 2.5.x - needs --protocol=29, same as deploy.sh. (The default
 # DMG_HOST is Tiger, so this only fires on a manual Panther DMG_HOST.) NOTE: dropped --partial -
 # it can reuse a stale chunk from a previous interrupted run, defeating the
@@ -334,14 +328,11 @@ EOF
 RSYNC_EXTRA=""
 case "$("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --os "$DMG_HOST" 2>/dev/null)" in 10.3*) RSYNC_EXTRA="--protocol=29" ;; esac
 
-# Every corruptible code artifact we ship inside the bundle, asserted end-to-end:
-# the 6-arch engine binary, the audio codec dylibs, the vendored arm64 SDL2
-# dylib, and the SDL 1.2 framework binary.
-# The staged $IMG copies are plain local `cp` of the source tree, so the $IMG
-# md5s ARE the true-source md5s. (Paths are space-free, so word-splitting them
-# into the SRC_SUMS loop is safe; the IN-DMG list is hardcoded in the remote
-# heredoc because `ssh host bash -s "$VAR"` word-splits a multi-path arg down to
-# its first element - keep the two lists in sync.)
+# Every corruptible code artifact in the bundle, asserted end-to-end: the fat
+# engine binary, the audio codec dylibs, the arm64 SDL2 dylib and the SDL 1.2
+# framework binary. The one list owns both checks: $IMG md5s are the source
+# sums, and the same list is passed to the remote hash loop as VERIFY_FILES.
+# Paths are space-free, so word-splitting is safe.
 VERIFY_FILES="Quakespasm/Quakespasm.app/Contents/MacOS/quakespasm \
 Quakespasm/Quakespasm.app/Contents/MacOS/libFLAC.dylib \
 Quakespasm/Quakespasm.app/Contents/MacOS/libmad.dylib \
@@ -365,7 +356,7 @@ sign_app "$APP"
 # AppleSystemPolicy seconds after launch (BUGFIXES.md, issue #35). The shared
 # primitive is old-mac-build-host's clear-launch-quarantine.sh.
 # The remote leg (_QS_DMG_STAGED=1) prefers the pre-staged copy at
-# ~/.qs-clear-launch-quarantine.sh (see above) and removes it after use.
+# ~/.qs-clear-launch-quarantine.sh (see above); the EXIT traps remove it on every path.
 if [ -x ~/.qs-clear-launch-quarantine.sh ]; then
   ~/.qs-clear-launch-quarantine.sh "$APP"
   rm -f ~/.qs-clear-launch-quarantine.sh
@@ -394,24 +385,12 @@ while [ "$attempt" -lt 3 ]; do
   # a private mountpoint (not /Volumes) to dodge BSD-grep parsing and any stale
   # same-name mount left by a previous run. Tolerant of detach races. md5 ...
   # | awk '{print $NF}' is portable across Panther/Tiger/Lion (md5 -q isn't).
-  DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF' || true
+  DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" "VERIFY_FILES='$VERIFY_FILES' bash -s '$REMOTE'" <<'REMOTE_EOF' || true
 REM="$1"; MP="$REM/mnt"
 mkdir -p "$MP"
 hdiutil detach "$MP" >/dev/null 2>&1 || true
 hdiutil attach -nobrowse -readonly -mountpoint "$MP" "$REM/out.dmg" >/dev/null 2>&1 || exit 7
-for f in Quakespasm/Quakespasm.app/Contents/MacOS/quakespasm \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libFLAC.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libmad.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libmikmod.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libmpg123.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libogg.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libopus.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libopusfile.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libvorbis.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libvorbisfile.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libxmp.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/libSDL2.dylib \
-         Quakespasm/Quakespasm.app/Contents/MacOS/SDL.framework/Versions/A/SDL; do
+for f in $VERIFY_FILES; do
   printf '%s  %s\n' "$(md5 "$MP/$f" 2>/dev/null | awk '{print $NF}')" "$f"
 done
 hdiutil detach "$MP" >/dev/null 2>&1 || hdiutil detach -force "$MP" >/dev/null 2>&1 || true

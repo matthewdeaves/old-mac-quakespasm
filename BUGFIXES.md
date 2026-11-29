@@ -3,6 +3,10 @@
 Search by ticket or date; entries are newest first.
 Archive: `docs/archive/BUGFIXES.md`.
 
+## 2026-11-29 make-dmg.sh DMG byte-flip lesson (from the Quake II port), stale quarantine helper on the stage host
+`hdiutil verify` checks only the UDIF container's internal checksum, not that the stored bytes match the source. In the Quake II port a single byte flipped in the rsync to hdiutil chain (bad sector or RAM glitch on an old build host) passed verify and turned a register-save (stw r31) in the ppc7400 slice into an illegal 64-bit opcode, crashing every G4 at launch while deploy.sh (no DMG) was fine. make-dmg.sh therefore mounts the finished image and md5s the binaries inside it against the source (one VERIFY_FILES list), retrying on mismatch.
+Also: ~/.qs-clear-launch-quarantine.sh, scp'd to the stage host, is now removed by the EXIT traps on both legs, so a failed run no longer leaves it behind.
+
 ## 2026-11-29 council r5 make-dmg.sh quarantine-clear history, scratch dirs left behind
 make-dmg.sh clears quarantine on the staged bundle (issue #35): a browser-downloaded ad-hoc-signed app under quarantine was killed by AppleSystemPolicy ("ASP: Security policy would not allow process", ~18 s after launch, no crash report; 2019 iMac, Sequoia, 2026-08-28). This does not stop the flag being set on the user's own download of the DMG; it only keeps nested files and non-browser installs clean.
 Fix: /tmp/qs-dmg-<version> on DMG_HOST and the build-fat.sh slices in the build host's /tmp are now removed by the EXIT traps, also after a failure.
