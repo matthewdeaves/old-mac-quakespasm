@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+# shellcheck shell=bash
 # Sourced by deploy.sh, bench.sh, screenshot.sh: classify a fleet host by asking
 # it, so no script keeps a per-machine table.
 #   host_probe <ssh-alias>   sets HOST_MODEL ARCH_CFG MACHINE_CFG TIMEOUT COOLDOWN RSYNC_EXTRA
