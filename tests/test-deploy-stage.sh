@@ -150,6 +150,6 @@ sh="$tmp/shim/scripts"; mkdir -p "$sh"
 cp "$here/scripts/smoke-dmg.sh" "$here/scripts/dmg-port.conf" "$sh/"
 printf '#!/bin/sh\necho "$DMG_PORT_CONF|$*"\n' > "$sh/shared.sh"; chmod +x "$sh/shared.sh"
 got=$(sh "$sh/smoke-dmg.sh" h demo1)
-[ "$got" = "$sh/dmg-port.conf|smoke-dmg.sh h demo1" ] && ok "smoke shim sets DMG_PORT_CONF and forwards args" || bad "smoke shim: '$got'"
+[ "$got" = "|smoke-dmg.sh h demo1" ] && ok "smoke shim is a pure exec: forwards args, sets nothing" || bad "smoke shim: '$got'"
 
 exit "$fail"
