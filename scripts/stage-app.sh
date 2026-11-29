@@ -3,6 +3,9 @@
 # and signed, so a bench deploy and a release DMG ship the same bundle.
 #   stage_app <app> <fat-binary> <port-version>
 #   sign_app  <app>              ad-hoc sign, fatal if it does not validate
+#   _md5      <file>             md5 hex of a file (md5sum on Linux, md5 on macOS)
+
+_md5() { if command -v md5sum >/dev/null 2>&1; then md5sum "$1" | awk '{print $1}'; else md5 -q "$1"; fi; }
 
 # autoexec cfgs ship comment-stripped: Cbuf_Execute splits on ';' before it
 # looks for '//', so a semicolon in a comment would run the rest of the line.

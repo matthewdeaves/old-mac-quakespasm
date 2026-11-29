@@ -36,6 +36,8 @@ SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o Ser
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
+# shellcheck source=scripts/stage-app.sh
+. "$REPO_ROOT/scripts/stage-app.sh"
 
 VERSION="${1:-$(git rev-parse --short HEAD)}"
 # DMG_HOST unset: auto-pick the first REACHABLE Tiger box, so one powered-off
@@ -157,14 +159,9 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
       ssh $SSH_OPTS "$DMG_STAGE_HOST" "mkdir -p $REMOTE_TREE/build"
       scp -q $SSH_OPTS "$BIN" "$DMG_STAGE_HOST:$REMOTE_TREE/build/quakespasm-fat"
 
-      # The remote leg's own clear-launch-quarantine.sh call (below, via
-      # _QS_DMG_STAGED=1) has no old-mac-build-host checkout to resolve the
-      # shared-scripts pin from -- $DMG_STAGE_HOST's rsynced tree is just this
-      # port's source. Same gap deploy.sh's remote quarantine-clear call
-      # solves (docs/DEVELOPMENT.md): resolve the script here, where the
-      # checkout exists, and scp the cached copy over to run directly,
-      # bypassing shared.sh on the remote end entirely. Best-effort -- an
-      # unresolvable pin just skips the quarantine-clear step remotely too.
+      # The remote leg has no build-host checkout to resolve the pin through
+      # shared.sh: resolve here and scp the cached script for it to run directly.
+      # Best-effort: an unresolvable pin skips the step remotely too.
       CLQ_CACHED="$("$REPO_ROOT/scripts/shared.sh" --resolve clear-launch-quarantine.sh 2>/dev/null || true)"
       if [ -n "$CLQ_CACHED" ] && [ -f "$CLQ_CACHED" ]; then
         scp -pq $SSH_OPTS "$CLQ_CACHED" "$DMG_STAGE_HOST:.qs-clear-launch-quarantine.sh" || true
@@ -183,7 +180,7 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
       # THIS hop didn't corrupt it either, not just the workstation->DMG_HOST
       # one the remote leg already verified.
       RMT_FETCH_MD5=$(ssh $SSH_OPTS "$DMG_STAGE_HOST" "md5 '$REMOTE_TREE/dist/QuakeSpasm-OldMac-$VERSION.dmg' | awk '{print \$NF}'")
-      LCL_FETCH_MD5=$(md5sum "$OUT" | cut -d' ' -f1)
+      LCL_FETCH_MD5=$(_md5 "$OUT")
       [ "$RMT_FETCH_MD5" = "$LCL_FETCH_MD5" ] || {
         echo "[make-dmg] FATAL: scp from $DMG_STAGE_HOST corrupted $OUT ($RMT_FETCH_MD5 != $LCL_FETCH_MD5)" >&2
         exit 1
@@ -205,7 +202,12 @@ fi
 # folder-drag always brings the .app, the pak, id1/ and the fix script
 # along together; loose DMG-root siblings only travel if dragged separately.
 STAGE=$(mktemp -d -t qs-dmg.XXXXXX)
-trap 'rm -rf "$STAGE"' EXIT
+REMOTE="/tmp/qs-dmg-$VERSION"   # scratch dir on DMG_HOST; removed by the EXIT trap, success or not
+_cleanup() {
+  rm -rf "$STAGE"
+  ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" >/dev/null 2>&1 || echo "[make-dmg] warn: could not remove $REMOTE on $DMG_HOST" >&2
+}
+trap _cleanup EXIT
 IMG="$STAGE/img"                       # becomes the .dmg root
 GAMEDIR="$IMG/Quakespasm"              # the one folder a player drags out
 APP="$GAMEDIR/Quakespasm.app"
@@ -216,8 +218,6 @@ echo "[make-dmg] stage Quakespasm.app"
 # Defaults to $VERSION, the label this image is named after, so the DMG and the
 # .app inside it cannot disagree; an explicit QS_PORT_VERSION still wins.
 QS_PORT_VERSION="${QS_PORT_VERSION:-$VERSION}"
-# shellcheck source=scripts/stage-app.sh
-. "$REPO_ROOT/scripts/stage-app.sh"
 stage_app "$APP" "$BIN" "$QS_PORT_VERSION"
 # Engine's own pak (menu/UI assets) ships in the gamedir root, beside id1/.
 cp    "$REPO_ROOT/Quake/quakespasm.pak" "$GAMEDIR/"
@@ -329,7 +329,6 @@ EOF
 # (which ships the fat binary directly, no DMG) was fine. So: after building,
 # mount the finished image and md5 the actual binaries inside it against the
 # source. Retry on mismatch; fail loud if it can't be made clean.
-REMOTE="/tmp/qs-dmg-$VERSION"
 # Panther ships rsync 2.5.x - needs --protocol=29, same as deploy.sh. (The default
 # DMG_HOST is Tiger, so this only fires on a manual Panther DMG_HOST.) NOTE: dropped --partial -
 # it can reuse a stale chunk from a previous interrupted run, defeating the
@@ -364,26 +363,11 @@ Quakespasm/Quakespasm.app/Contents/MacOS/SDL.framework/Versions/A/SDL"
 sign_app "$APP"
 
 # Quarantine clear + LaunchServices re-register on the STAGED bundle, before
-# hdiutil packages it (issue #35, shared primitive from
-# old-mac-build-host#34). This is the fix for the actual reported symptom: a
-# real published DMG downloaded via a browser measured
-# `com.apple.quarantine` on 2026-08-28, and an ad-hoc-signed (not
-# Developer-ID) app under quarantine gets killed by macOS's AppleSystemPolicy
-# a few seconds into an apparently-normal launch — confirmed on 2019 iMac
-# (Sequoia) by log: "ASP: Security policy would not allow process", ~18s
-# after launch, no crash report. Clearing it here does not stop the
-# quarantine flag being set again on THIS Mac's own download of the DMG we
-# ship (that's the browser/Finder's doing, out of our control, and needs the
-# one-time right-click-Open a real Developer ID + notarization would remove
-# entirely) -- it stops it being set on files nested one level down that
-# would otherwise inherit it independently, and it means an install that
-# reaches a machine any other way than a fresh browser download (rsync,
-# scp+ditto, a file share) is never quarantined via this DMG's own contents.
-# On the DMG_STAGE_HOST remote leg (_QS_DMG_STAGED=1) the local invocation
-# above pre-stages a resolved copy at ~/.qs-clear-launch-quarantine.sh,
-# because this leg's rsynced tree has no old-mac-build-host checkout of its
-# own to resolve the pin through shared.sh. Prefer that if present; it is
-# never left behind on a normal (non-staged) run.
+# hdiutil packages it: a quarantined ad-hoc-signed app is killed by macOS's
+# AppleSystemPolicy seconds after launch (BUGFIXES.md, issue #35). The shared
+# primitive is old-mac-build-host's clear-launch-quarantine.sh.
+# The remote leg (_QS_DMG_STAGED=1) prefers the pre-staged copy at
+# ~/.qs-clear-launch-quarantine.sh (see above) and removes it after use.
 if [ -x ~/.qs-clear-launch-quarantine.sh ]; then
   ~/.qs-clear-launch-quarantine.sh "$APP"
   rm -f ~/.qs-clear-launch-quarantine.sh
@@ -392,7 +376,7 @@ else
 fi
 
 SRC_SUMS=$(cd "$IMG" && for f in $VERIFY_FILES; do \
-             printf '%s  %s\n' "$(md5sum "$f" | cut -d' ' -f1)" "$f"; done)
+             printf '%s  %s\n' "$(_md5 "$f")" "$f"; done)
 
 mkdir -p "$REPO_ROOT/dist"
 
@@ -451,12 +435,11 @@ echo "[make-dmg] verified: engine binary + codec dylibs + SDL inside the DMG mat
 # Fetch the container back and confirm scp didn't corrupt it in transit either.
 scp -q $SSH_OPTS "$DMG_HOST:$REMOTE/out.dmg" "$OUT"
 RMT_DMG_MD5=$(ssh $SSH_OPTS "$DMG_HOST" "md5 '$REMOTE/out.dmg' | awk '{print \$NF}'")
-LCL_DMG_MD5=$(md5sum "$OUT" | cut -d' ' -f1)
+LCL_DMG_MD5=$(_md5 "$OUT")
 [ "$RMT_DMG_MD5" = "$LCL_DMG_MD5" ] || {
   echo "[make-dmg] FATAL: scp corrupted $OUT ($RMT_DMG_MD5 != $LCL_DMG_MD5)" >&2
   exit 1
 }
-ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" 2>/dev/null || true
 
 echo "[make-dmg] OK - $OUT (container md5 $LCL_DMG_MD5, contents verified vs source)"
 ls -lh "$OUT"

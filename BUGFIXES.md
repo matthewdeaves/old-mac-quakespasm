@@ -3,6 +3,10 @@
 Search by ticket or date; entries are newest first.
 Archive: `docs/archive/BUGFIXES.md`.
 
+## 2026-11-29 council r5 make-dmg.sh quarantine-clear history, scratch dirs left behind
+make-dmg.sh clears quarantine on the staged bundle (issue #35): a browser-downloaded ad-hoc-signed app under quarantine was killed by AppleSystemPolicy ("ASP: Security policy would not allow process", ~18 s after launch, no crash report; 2019 iMac, Sequoia, 2026-08-28). This does not stop the flag being set on the user's own download of the DMG; it only keeps nested files and non-browser installs clean.
+Fix: /tmp/qs-dmg-<version> on DMG_HOST and the build-fat.sh slices in the build host's /tmp are now removed by the EXIT traps, also after a failure.
+
 ## 2026-09-13 #47 deploy-dmg.sh reported failure on every genuinely fresh install
 The upgrade-with-backup remote script ended with `[ -n "$BACKUP" ] && echo "rollback copy kept..."` as its last statement.
 Under `set -e` a fresh install (empty `$BACKUP`) makes that test fail, so the whole script exited 1 though the install was fine.
@@ -28,7 +32,7 @@ Before: `sv_accelerate` absent from the nine-key rules reply; after: `sv_acceler
 
 ## 2026-09-02 arm64 launched windowed, not fullscreen, on real Apple Silicon (MacBook Air, M5)
 `autoexec-arm64.cfg` hardcoded `vid_width 1920 vid_height 1080 vid_fullscreen 1`; that mode is not SDL2-enumerable on the Retina panel, so `VID_Restart` aborted and the window stayed small (reproduced 3x).
-Fix: `vid_desktopfullscreen 1`, as `autoexec-imac-2019.cfg` and `autoexec-mini-intel.cfg` already use; explicit width/height dropped (SDL2 overrides them: asked 1920x1080, got 1710x1073).
+Fix: `vid_desktopfullscreen 1`, as `autoexec-imac19-1.cfg` and `autoexec-macmini2-1.cfg` already use; explicit width/height dropped (SDL2 overrides them: asked 1920x1080, got 1710x1073).
 Measured three timedemo runs: 82.6 / 104.9 / 118.5 fps. Not run through `scripts/bench.sh` (no local-workstation target yet).
 
 ## 2026-09-02 Reworked the DMG installer: fix-in-place instead of copy to ~/Applications

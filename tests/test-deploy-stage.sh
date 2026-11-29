@@ -15,7 +15,9 @@ cat > "$bin/ssh" <<'FAKE'
 #!/bin/sh
 # last argument is the remote command
 for a; do cmd="$a"; done
+[ -z "${FAKE_SSHLOG:-}" ] || echo "$cmd" >> "$FAKE_SSHLOG"
 case "$cmd" in
+	*mktemp*) echo /tmp/qs-fat.TEST ;;
 	*"sysctl -n hw.model"*) cat "$FAKE_PROBE" ;;
 	*"md5 -q"*|*md5sum*) cat "$FAKE_MD5S" ;;
 esac
@@ -32,11 +34,11 @@ probe () {  # name "<model> <sub> <proc>" "<rsync line>" "<want vars>"
 	got=$(FAKE_PROBE="$tmp/probe" bash -c '. "$1/scripts/host-class.sh"; host_probe h && echo "$ARCH_CFG $MACHINE_CFG $TIMEOUT $COOLDOWN [$RSYNC_EXTRA]"' _ "$here" 2>&1) || got="exit $?: $got"
 	if [ "$got" = "$4" ]; then ok "$1"; else bad "$1: got '$got', want '$4'"; fi
 }
-probe "G3 on Panther gets protocol 29" "PowerMac1,1 9 powerpc" "rsync  version 2.5.7  protocol version 29" "ppc750 yosemite 240 5 [--protocol=29]"
-probe "G4 on Tiger" "PowerMac3,1 10 powerpc" "rsync  version 2.6.9  protocol version 29" "ppc7400 sawtooth 180 3 []"
+probe "G3 on Panther gets protocol 29" "PowerMac1,1 9 powerpc" "rsync  version 2.5.7  protocol version 29" "ppc750 powermac1-1 240 5 [--protocol=29]"
+probe "G4 on Tiger" "PowerMac3,1 10 powerpc" "rsync  version 2.6.9  protocol version 29" "ppc7400 powermac3-1 180 3 []"
 probe "G5 with no overlay" "PowerMac11,2 100 powerpc" "rsync  version 2.6.9" "ppc970  110 3 []"
-probe "Intel Lion mini" "Macmini2,1 0 i386" "rsync  version 2.6.9" "x86_64 mini-intel 60 1 []"
-probe "Snow Leopard mini by model" "Macmini3,1 0 i386" "rsync  version 2.6.9" "x86_64 mini-sl 60 1 []"
+probe "Intel Lion mini" "Macmini2,1 0 i386" "rsync  version 2.6.9" "x86_64 macmini2-1 60 1 []"
+probe "Snow Leopard mini by model" "Macmini3,1 0 i386" "rsync  version 2.6.9" "x86_64 geforce9400 60 1 []"
 probe "unknown CPU is refused" "Foo1,1 7 sparc" "" "exit 1: host-class: h: unknown CPU 'sparc' subtype '7'"
 printf 'PowerMac1,1 9 powerpc\n\n' > "$tmp/probe"
 got=$(BENCH_TIMEOUT=7 FAKE_PROBE="$tmp/probe" bash -c '. "$1/scripts/host-class.sh"; host_probe h; echo "$TIMEOUT"' _ "$here")
@@ -103,7 +105,7 @@ printf 'junk' > "$tmp/bad"; bash "$here/scripts/ensure-subtype.sh" "$tmp/bad" g3
 
 # ---- build-fat.sh: stamp gate, missing slice, lipo readback ----
 f="$tmp/fat"; mkdir -p "$f/scripts" "$f/build"
-cp "$here/scripts/build-fat.sh" "$here/scripts/macho-archs.sh" "$here/scripts/source-stamp-excludes.sh" "$f/scripts/"
+cp "$here/scripts/build-fat.sh" "$here/scripts/macho-archs.sh" "$here/scripts/source-stamp-excludes.sh" "$here/scripts/claim-build-host.sh" "$f/scripts/"
 cat > "$f/scripts/shared.sh" <<'FAKE'
 #!/bin/sh
 case "$1" in
@@ -143,7 +145,9 @@ run_fat () { (cd "$f" && rm -rf build/* && FAKE_FAT="$1" bash scripts/build-fat.
 run_fat "$tmp/fat5" && ok "build-fat fuses five matching slices" || { bad "build-fat happy path"; cat "$tmp/fat.log"; }
 FAKE_STALE=g4 run_fat "$tmp/fat5" && bad "build-fat fused a slice with a stale stamp" || ok "build-fat refuses a slice built from different source"
 FAKE_MISSING=i386 run_fat "$tmp/fat5" && bad "build-fat accepted a missing slice" || ok "build-fat fails when a sub-build leaves no binary"
-run_fat "$tmp/fat4" && bad "build-fat accepted a fat that lost x86_64" || ok "build-fat fails when lipo loses a slice"
+: > "$tmp/sshlog"
+FAKE_SSHLOG="$tmp/sshlog" run_fat "$tmp/fat4" && bad "build-fat accepted a fat that lost x86_64" || ok "build-fat fails when lipo loses a slice"
+grep -q "rm -rf '/tmp/qs-fat.TEST'" "$tmp/sshlog" && ok "build-fat removes the build host's lipo scratch dir after a failure" || bad "lipo scratch dir left behind: $(cat "$tmp/sshlog")"
 
 # ---- smoke-dmg.sh shim: runs shared smoke-dmg.sh with this port's conf ----
 sh="$tmp/shim/scripts"; mkdir -p "$sh"

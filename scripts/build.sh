@@ -22,28 +22,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$("$REPO_ROOT/scripts/shared.sh" --resolve source-stamp.sh)"
 . "$REPO_ROOT/scripts/source-stamp-excludes.sh"
 
-# Claim a build host for the run unless the caller already did (build-fat.sh
-# pins BUILD_HOST and sets QS_BUILD_HOST_PRECLAIMED). The claim is a lock ON the
-# host, visible to every repo and workstation, and it is what serialises builds:
-# two makes in one remote tree race on the .o files and stamp the wrong cpusubtype.
-# The nonce lets the EXIT trap's --release present the same claim as the acquire.
+# Claim a build host unless build-fat.sh already holds one for all its slices.
 if [ -z "${QS_BUILD_HOST_PRECLAIMED:-}" ]; then
-	export BENCH_LOCK_CLAIM="${BENCH_LOCK_CLAIM:-$$.$(date +%s).${RANDOM:-0}}"
-	if [ -z "${BUILD_HOST:-}" ]; then
-		BUILD_HOST="$(BUILD_LOCK_WAIT="${BUILD_LOCK_WAIT:-900}" \
-			"$REPO_ROOT/scripts/shared.sh" pick-build-host.sh --acquire "quakespasm build.sh $TARGET")" || {
-			echo "build.sh: no free build host; see scripts/shared.sh pick-build-host.sh --status" >&2
-			exit 1
-		}
-	else
-		BUILD_HOST="$(BUILD_LOCK_WAIT="${BUILD_LOCK_WAIT:-900}" \
-			"$REPO_ROOT/scripts/shared.sh" pick-build-host.sh --acquire-host "$BUILD_HOST" "quakespasm build.sh $TARGET")" || {
-			echo "build.sh: could not claim $BUILD_HOST; see scripts/shared.sh pick-build-host.sh --status" >&2
-			exit 1
-		}
-	fi
-	echo "[build] claimed build host: $BUILD_HOST"
-	trap '"$REPO_ROOT/scripts/shared.sh" pick-build-host.sh --release "$BUILD_HOST" >/dev/null 2>&1 || true' EXIT
+	. "$REPO_ROOT/scripts/claim-build-host.sh"
+	claim_build_host "quakespasm build.sh $TARGET" || exit 1
+	trap release_build_host EXIT
 fi
 : "${BUILD_HOST:?build.sh: BUILD_HOST unset}"
 # Source tree on the build host, relative to its $HOME. Its own src/ subdir
@@ -95,17 +78,12 @@ case "$TARGET" in
     # clang's noise about gcc-only flags. min-10.6, not 10.7 (issue #4): dyld
     # grades by CPU alone, so a 64-bit Intel Mac on Snow Leopard is handed this
     # slice. Built correct for 10.6, run only on 10.7: no Snow Leopard Mac to test.
-    # LTO=1 opts into -flto (Lion's clang is too old for PGO).
     MACH_TYPE=x86_64
     CC=/usr/bin/clang
     SDK=""
     VMIN=10.6
     CPUFLAGS='-arch x86_64 -mmacosx-version-min=10.6 -O3 -Qunused-arguments'
     EXTRA_LDFLAGS=''
-    if [ "${LTO:-0}" = "1" ]; then
-      CPUFLAGS="$CPUFLAGS -flto"
-      EXTRA_LDFLAGS='-flto'
-    fi
     SYSROOT=""
     ;;
   i386)

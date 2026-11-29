@@ -89,7 +89,7 @@ and likely slower. No meaningful fps or visuals are left on the table.
 
 **G3 resolution switch.** The proximate cause was a config bug, not the user:
 `autoexec-ppc750.cfg` set `vid_width 1024` *and* called `vid_restart`, while
-`autoexec-yosemite.cfg` set `vid_width 800` with *no* `vid_restart`. The overlay
+`autoexec-powermac1-1.cfg` set `vid_width 800` with *no* `vid_restart`. The overlay
 runs after the baseline, so its 800×600 landed only in the cvars and the engine
 actually ran at 1024×768. The user saw the wrong resolution, opened the video
 menu and selected 800×600, and that live switch crashed the driver. Fixed in two

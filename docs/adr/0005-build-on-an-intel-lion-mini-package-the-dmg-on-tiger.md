@@ -2,7 +2,7 @@
 
 Recorded decision: All four slices cross-compile on a claimed Intel Lion mini.
 Record status: accepted. Date: 2026-08-20.
-Sections: Context, Decision, Alternatives rejected, Amendment, 2026-08-28: i386 may also build on 2019 iMac, Consequences.
+Sections: Context, Decision, Alternatives rejected, Amendment, 2026-08-28: i386 on a 2019 iMac (superseded), Consequences.
 
 Date: 2026-08-20
 Status: accepted
@@ -102,28 +102,16 @@ planning estimate of the LLVM 3.0–3.1 era. `-fprofile-instr-generate` is
 *silently accepted* but emits no instrumentation and no `*.profraw` ever
 appears; IR-PGO landed in LLVM 3.4+. `-flto` does work and produces a valid
 binary, and measured nothing: Lion demo1 1024×768, 3 runs, 96.65 fps without vs
-96.85 fps with, a +0.2 fps delta inside a 0.8 fps within-run spread. Kept as an
-`LTO=1` opt-in on `build.sh lion`, default off. **Do not redo this on Lion's
+96.85 fps with, a +0.2 fps delta inside a 0.8 fps within-run spread. Not kept: no
+LTO knob exists. **Do not redo this on Lion's
 clang.** Reopen only if the Lion box is ever replaced by one with LLVM 3.4+ (for
 IR-PGO) or LLVM 7+ (for worthwhile LTO). Intel gains have to come from
 source-level changes.
 
-## Amendment, 2026-08-28: i386 may also build on 2019 iMac
+## Amendment, 2026-08-28: i386 may also build on a 2019 iMac (superseded)
 
-User directive: use 2019 iMac (6-core i5, faster than the aging Lion minis)
-for build work where it's actually safe. The `i386` slice qualifies: unlike
-`lion`/x86_64 (which relies on running natively on a Lion-class OS, no
-portable SDK exists to pin elsewhere and none was tried), `i386` already had
-a real `MacOSX10.4u.sdk` staged on 2019 iMac for the PPC cross-compiler
-effort (#37). `build.sh`'s i386 case now pins `-isysroot` at it explicitly
-when `LION=2019 iMac`, verified via `otool -l`/`lipo -detailed_info` before
-trusting it (correct `i386` architecture, `LC_VERSION_MIN_MACOSX` 10.4) --
-not assumed from "no cross-compiler needed" (see MISTAKES.md, 2026-08-28,
-for why that assumption isn't automatically safe). `build-fat.sh` claims
-2019 iMac for this one sub-build only, falling back to the same host as
-everything else if it's unavailable. The other three PowerPC slices and
-`lion` are unchanged: still one claimed Lion mini, still the SDKs this ADR
-already names.
+Superseded: the iMac build path was removed. Every slice builds on one claimed
+Lion mini (`scripts/claim-build-host.sh`); the SDKs are the ones this ADR names.
 
 ## Consequences
 

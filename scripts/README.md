@@ -9,8 +9,7 @@ Detailed script contracts are in `docs/SCRIPT-CONTRACTS.md`; compiler flags in `
 Overview of the build, deploy and bench tooling: the multi-host workflow, a quick start, one line per script, parallel-safety notes and the bundle layout. Sections: Quick start, Scripts, Parallel-safety notes, Bundle layout, Why all the SSH knob-twiddling (`grep -n '^## ' scripts/README.md`). Per-script gotchas are in `scripts/CLAUDE.md`.
 
 Multi-host workflow: edit on the orchestration Mac → build on a claimed Lion
-build host (`build.sh` / `build-fat.sh` ask `scripts/shared.sh pick-build-host.sh
---acquire` for a free one, #68) → run on the bench hosts. Hosts are fleet aliases,
+build host (`build.sh` / `build-fat.sh` claim a free one via `scripts/claim-build-host.sh`, #68) → run on the bench hosts. Per-machine overlays are named by what the engine detects (hw.model, or GL renderer for `geforce9400`), not by fleet alias. Hosts are fleet aliases,
 listed by `scripts/shared.sh fleet-hosts.sh --cap bench`; this repo names none.
 Their ssh and legacy-crypto setup belongs to the build host's fleet config.
 

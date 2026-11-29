@@ -85,7 +85,6 @@ scp -pq $SSH_OPTS "$CLQ_CACHED" "$HOST:.qs-clear-launch-quarantine.sh"
 # Post-deploy verification: md5 the binary and icon on the target against the
 # STAGED copies (signing rewrites the binary, so $BIN is not what was sent). A
 # mismatch fails the deploy: rsync can silently skip a file.
-_md5() { if command -v md5sum >/dev/null 2>&1; then md5sum "$1" | awk '{print $1}'; else md5 -q "$1"; fi; }
 LOCAL_BIN_MD5=$(_md5 "$STAGE/Quakespasm.app/Contents/MacOS/quakespasm")
 LOCAL_ICN_MD5=$(_md5 "$REPO_ROOT/MacOSX/QuakeSpasm.icns")
 REMOTE_VERIFY=$(ssh $SSH_OPTS "$HOST" '

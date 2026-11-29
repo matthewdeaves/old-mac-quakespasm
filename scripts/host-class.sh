@@ -32,5 +32,5 @@ EOT
 	# the caller under pipefail (a model with no overlay, e.g. Macmini3,1).
 	MACHINE_CFG=$(awk -v m="\"$HOST_MODEL\"," 'index($0, m) && match($0, /autoexec-[a-z0-9-]+/) { print substr($0, RSTART + 9, RLENGTH - 9); exit }' "$root/Quake/host.c")
 	# host.c matches this model by GL renderer, not hw.model.
-	[ -n "$MACHINE_CFG" ] || [ "$HOST_MODEL" != Macmini3,1 ] || MACHINE_CFG=mini-sl
+	[ -n "$MACHINE_CFG" ] || [ "$HOST_MODEL" != Macmini3,1 ] || MACHINE_CFG=geforce9400
 }

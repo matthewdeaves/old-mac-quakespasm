@@ -44,10 +44,7 @@
 #         never leaves uncommitted output in this repo's tree (quake2's
 #         bench.sh did exactly that, twice, before adopting this).
 #
-# Assumes scripts/deploy.sh has shipped the bundle to
-# /Applications/QuakeSpasm/ on the target (old-mac-quakespasm#47 —
-# migrated off the legacy ~/Desktop/quake/, and #55 retired the separate
-# /Applications/QuakeSpasm-Bench; deploy.sh seeds id1/ from either once).
+# Assumes scripts/deploy.sh has shipped the bundle to /Applications/QuakeSpasm/ on the target.
 
 set -euo pipefail
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"

@@ -19,10 +19,10 @@ QuakeSpasm as one fat binary for PowerPC, Intel and Apple Silicon Macs. At boot 
 reads the machine model (`sysctl hw.model`) and loads per-machine settings.
 
 <p align="center">
-  <img src="docs/screenshots/sawtooth_spasm0010.webp" width="24%" alt="Sawtooth G4 / GeForce2 MX" />
-  <img src="docs/screenshots/quicksilver_spasm0040.webp" width="24%" alt="Quicksilver G4 / Radeon 9000" />
-  <img src="docs/screenshots/mini-intel_spasm0070.webp" width="24%" alt="Mac mini Intel / GMA 950" />
-  <img src="docs/screenshots/imac-2019_spasm0010.webp" width="24%" alt="iMac 27&quot; 2019 / Radeon Pro 580X" />
+  <img src="docs/screenshots/powermac3-1_spasm0010.webp" width="24%" alt="Sawtooth G4 / GeForce2 MX" />
+  <img src="docs/screenshots/powermac3-5_spasm0040.webp" width="24%" alt="Quicksilver G4 / Radeon 9000" />
+  <img src="docs/screenshots/macmini2-1_spasm0070.webp" width="24%" alt="Mac mini Intel / GMA 950" />
+  <img src="docs/screenshots/imac19-1_spasm0010.webp" width="24%" alt="iMac 27&quot; 2019 / Radeon Pro 580X" />
 </p>
 
 ## Tested machines
