@@ -2,11 +2,10 @@
 # Build a 6-arch universal Quakespasm binary by composing the existing
 # per-target builds with `lipo`.
 #
-# Output: build/quakespasm-fat — a Mach-O universal binary with four
-# slices: ppc750 (G3), ppc7400 (G4 + AltiVec), ppc970 (iMac G5, Leopard),
-# x86_64 (Lion). dyld picks the right slice automatically per host CPU
-# subtype, so the same Quakespasm.app bundle runs on G3 Panther, G4 Tiger,
-# G5 Leopard, and Lion Intel.
+# Output: build/quakespasm-fat — a Mach-O universal binary with six slices:
+# ppc750 (G3), ppc7400 (G4 + AltiVec), ppc970 (G5), i386, x86_64 and arm64 (the
+# last optional). dyld picks the slice per host CPU subtype, so one
+# Quakespasm.app runs on G3 Panther through Apple Silicon.
 #
 # usage: scripts/build-fat.sh
 # pre:   build host reachable; SDKs installed (10.3.9 + 10.4u + 10.5 + Lion default)

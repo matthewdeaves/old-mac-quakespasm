@@ -1,30 +1,21 @@
 ---
 description: Run a QuakeSpasm timedemo benchmark on one or more bench machines
-argument-hint: [yosemite|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019] [demo1|demo2|demo3] [1024x768|640x480]
+argument-hint: [alias] [demo1|demo2|demo3] [1024x768|640x480]
 ---
 
 Run a QuakeSpasm timedemo benchmark via the project's bench scripts.
 
 Arguments: $ARGUMENTS
 
-Machines (Apple-codename / form-factor naming):
-- `yosemite`, PowerMac G3 B&W 449 MHz, Rage 128, 10.3.9 Panther
-- `sawtooth`, PowerMac G4 AGP 500 MHz, GeForce2 MX, 10.4.11 Tiger
-- `quicksilver`, PowerMac G4 733 MHz, Radeon 9000, 10.4.11 Tiger
-- `mini-g4`, Mac mini G4 1.25 GHz, Radeon 9200, 10.4.11 Tiger
-- `mini-intel`, Mac mini Intel C2D 2.33 GHz, GMA 950, 10.7.5 Lion
-- `imac-2019`, iMac 27" i5-9600K, Radeon Pro 580X 8 GB, 15.7.5 Sequoia
+Hosts are fleet aliases: `scripts/shared.sh fleet-hosts.sh --cap bench` lists them.
 
 Behavior:
-- If 1 arg (a machine name) → run the matrix for that machine via
-  `scripts/parallel-bench.sh $ARGUMENTS`. Sweeps demo1/2/3 ×
-  1024x768/640x480 × 3 runs. Wall time ~30 s on imac-2019,
-  ~1 min on mini-intel, ~3 min each on the G4s, ~25 min on yosemite.
-- If 3 args (`<machine> <demo> <res>`) → single bench via
-  `scripts/bench.sh $ARGUMENTS`. Single 3-run cell, ~30 s on
-  Intel/G4, ~3 min on yosemite.
-- If no args → default to `scripts/parallel-bench.sh` (all machines
-  concurrently, wall time ≈ slowest leg = yosemite).
+- 1 arg (an alias) → `scripts/parallel-bench.sh $ARGUMENTS`: demo1/2/3 ×
+  1024x768/640x480 × 3 runs. Wall time scales with CPU class: ~1 min on
+  Intel, ~3 min on a G4, ~25 min on a G3.
+- 3 args (`<alias> <demo> <res>`) → single bench via `scripts/bench.sh $ARGUMENTS`.
+- No args → `scripts/parallel-bench.sh $(scripts/shared.sh fleet-hosts.sh --cap bench)`
+  (one alias per dual-boot machine: drop the extra aliases first).
 
 Run the appropriate script with `Bash`. Don't try to rebuild manually with
 inline ssh+make, the scripts already handle build, deploy, and bench.

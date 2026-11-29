@@ -11,35 +11,17 @@
 # usage: scripts/make-dmg.sh [version-label]
 #   version-label: e.g. v1.6 (default: short HEAD hash)
 #
-# env: DMG_HOST  Mac to run hdiutil on. DEFAULT: first REACHABLE Tiger box
-#               (mini-g4, then quicksilver, then sawtooth).
-#               WHY TIGER, NOT THE G3 OR LION (all empirically tested 2026-05-31,
-#               and confirmed by the Quake II sister port's corrupt-DMG incident):
-#                 * Lion's hdiutil writes a UDIF container Panther's 2003-vintage
-#                   DiskImageMounter can't parse - "no mountable file systems" on
-#                   10.3.9. NO hdiutil flag fixes it (UDZO, uncompressed UDRO, and
-#                   an Apple-Partition-Map -layout SPUD image all fail to mount on
-#                   Panther). So Lion is out for any image that must reach a G3.
-#                 * A TIGER-built UDZO mounts on Panther AND everything newer
-#                   (old→new compat holds; new→old doesn't). Tiger (10.4) is the
-#                   oldest OS we need for the hdiutil step.
-#                 * We deliberately do NOT use the 1999 Panther G3 (yosemite):
-#                   it's the flakiest hardware in the fleet (non-ECC RAM /
-#                   25-year-old disk). On 2026-05-31 a single byte flipped during
-#                   the Q2 DMG's hdiutil read→zlib→write on that G3 and shipped a
-#                   corrupt ppc7400 slice (a register-save `stw r31` became an
-#                   illegal 64-bit opcode → EXC_PPC_PRIVINST → instant crash on
-#                   every G4), passing `hdiutil verify` silently. The end-to-end
-#                   content verification below now catches such a flip on ANY
-#                   host, but there is no reason to build on the worst hardware
-#                   when a healthy Tiger box does the job.
-#               The BINARY is still built on Lion (mini-intel) by build-fat.sh;
-#               DMG_HOST only runs the hdiutil packaging step on the staged tree.
-#      DMG_STAGE_HOST  Mac to stage the .app bundle + ship it to DMG_HOST FROM,
-#               instead of doing that here (issue #43). DEFAULT: imac-2019 (the
-#               only host known to have the lipo/codesign this needs), falling
-#               back to staging here if it's busy/unreachable. Set to "" to
-#               always stage here (pre-#43 behaviour).
+# env: DMG_HOST  Mac to run hdiutil on. DEFAULT: first reachable Tiger (10.4) bench
+#               host. Tiger on purpose: a Tiger-built UDZO mounts on Panther and
+#               everything newer, a Lion-built one does not mount on Panther, and
+#               the oldest, flakiest hardware must not write a release image (a
+#               single flipped byte once shipped a corrupt slice; the end-to-end
+#               content verification below now catches that on any host).
+#               The BINARY is built by build-fat.sh; DMG_HOST only packages.
+#      DMG_STAGE_HOST  Mac to stage the .app and ship it to DMG_HOST FROM (#43).
+#               DEFAULT: first modern-macOS bench host (has lipo/codesign, and is
+#               on the fleet LAN, so the rsync to DMG_HOST is a LAN hop); falls
+#               back to staging here if busy or none. Set to "" to always stage here.
 #
 # pre:   build/quakespasm-fat present (build with scripts/build-fat.sh;
 #        this script builds it for you if missing)
@@ -56,14 +38,21 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
 VERSION="${1:-$(git rev-parse --short HEAD)}"
-# Tiger host → image mounts on Panther→modern (see header). If DMG_HOST is not
-# set explicitly, auto-pick the first REACHABLE Tiger box so a powered-off
-# mini-g4 doesn't break the default - all three write Panther-mountable images.
+# DMG_HOST unset: auto-pick the first REACHABLE Tiger box, so one powered-off
+# host does not break the default.
+# fleet aliases whose OS (fleet-hosts.sh --os) matches the grep pattern $1
+_fleet_os() {
+  local a
+  for a in $("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --role bench 2>/dev/null); do
+    "$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --os "$a" 2>/dev/null | grep -q "$1" && echo "$a"
+  done
+  return 0
+}
 if [ -z "${DMG_HOST:-}" ]; then
-  for cand in mini-g4 quicksilver sawtooth; do
+  for cand in $(_fleet_os '^10\.4'); do
     if ssh $SSH_OPTS "$cand" true 2>/dev/null; then DMG_HOST="$cand"; break; fi
   done
-  DMG_HOST="${DMG_HOST:-mini-g4}"
+  [ -n "${DMG_HOST:-}" ] || { echo "[make-dmg] no reachable Tiger host; set DMG_HOST" >&2; exit 2; }
   echo "[make-dmg] DMG_HOST not set - using reachable Tiger host: $DMG_HOST"
 fi
 
@@ -119,43 +108,21 @@ case " $ARCHS " in
   *) echo "[make-dmg] NOTE: no arm64 slice; Apple Silicon will use Rosetta 2" ;;
 esac
 
-# ---- optionally stage + ship from a LAN-connected host, not here ---------
-# Everything below (stage the .app, rsync it to DMG_HOST, hdiutil) has always
-# run wherever make-dmg.sh was invoked - normally this workstation - because
-# the ARCHS check just above needs a modern lipo, and until now the
-# workstation was the only machine that had one. That pins the staged bundle
-# (measured for this port: ~20 MB - the fat binary plus SDL/SDL2/codec dylibs,
-# not the ~190 MB the general cross-port finding quoted, which is a different,
-# data-heavier port) to ship workstation -> DMG_HOST over this workstation's
-# link out to the fleet, the same shape of transfer that has hung mid-transfer
-# before on a bigger port (2026-08-08, old-mac-build-host#64). imac-2019 now
-# has a working Xcode/lipo too (issue #43) and sits on the SAME fleet LAN as
-# every DMG_HOST candidate, so staging there instead would make the rsync to
-# DMG_HOST a LAN hop (mini-to-mini measured ~8 MB/s vs. the workstation link
-# cratering to under 1 MB/s) - only the fat binary (once) and the small
-# compressed .dmg (once) would still cross the workstation link.
-#
-# Default ON. Was gated behind an explicit DMG_STAGE_HOST=imac-2019 at first:
-# measured 2026-09-03, imac-2019's own ~/.ssh/config had no entry for mini-g4/
-# quicksilver/sawtooth, so its `ssh "$DMG_HOST"` call below failed outright -
-# "Could not resolve hostname mini-g4". That was fleet SSH trust on a shared
-# machine, old-mac-build-host's call not this script's - raised there, and
-# fixed same-day (old-mac-build-host, commit bd746e4): the Tiger-box
-# legacy-crypto config + retro key are now on imac-2019 too. Re-verified
-# end-to-end after the fix - full run, real DMG_HOST (mini-g4), content
-# verified byte-for-byte on both hops. Same fallback as DMG_HOST's own
-# auto-detect just above: if imac-2019 is busy or unreachable, this just
-# falls through to staging here, same as pre-#43.
+# ---- optionally stage + ship from a modern-macOS fleet host, not here ------
+# Staging here pins the ~20 MB bundle to ship over this workstation's link to
+# DMG_HOST, which has hung mid-transfer before (old-mac-build-host#64). A modern
+# Mac on the fleet LAN has lipo/codesign and makes that hop a LAN one (#43); only
+# the fat binary and the finished .dmg cross the workstation link.
 #
 # _QS_DMG_STAGED marks "this process IS the remote leg" - checked first so the
 # re-exec below cannot recurse when this same script runs again on
-# DMG_STAGE_HOST, and so a run started directly ON imac-2019 just stages
+# DMG_STAGE_HOST, and so a run started directly ON the stage host just stages
 # locally instead of trying to relay to itself. DMG_STAGE_HOST="" (explicitly
 # empty) opts out and always stages here, same as pre-#43.
 if [ -z "${_QS_DMG_STAGED:-}" ]; then
-  DMG_STAGE_HOST="${DMG_STAGE_HOST-imac-2019}"
+  DMG_STAGE_HOST="${DMG_STAGE_HOST-$(_fleet_os '^1[1-9]\.' | head -1)}"
   if [ -n "$DMG_STAGE_HOST" ]; then
-    # Claim it like build-fat.sh claims imac-2019 for g3/g4/i386: a split
+    # Claim it like build-fat.sh claims its g3/g4/i386 host: a split
     # acquire/release pair, so BENCH_LOCK_CLAIM is required (ticketing-workflow.md)
     # - without it the picker can only match user@host:repo, which every
     # session in this repo shares, and a sibling's --release would silently
@@ -245,65 +212,13 @@ APP="$GAMEDIR/Quakespasm.app"
 RESOURCES="$APP/Contents/Resources"
 mkdir -p "$APP/Contents/MacOS" "$RESOURCES" "$GAMEDIR/id1"
 
-echo "[make-dmg] stage Quakespasm.app (same layout as deploy.sh)"
-cp    "$REPO_ROOT/scripts/bundle/Info.plist" "$APP/Contents/Info.plist"
-
-# Stamp the PORT release version into the bundle so a human can tell which build
-# is installed from Finder's Get Info, not just from the engine console. The
-# static plist carries upstream's engine version (0.97.0), which never changes
-# between our releases and so identifies nothing.
-#
-# Defaults to $VERSION, the label this image is NAMED after, not to `git
-# describe`. Those two disagree the moment a release is cut from anything but an
-# exact clean tag, and then the DMG says one thing and the .app on the machine
-# says another, so a bench test proves nothing about WHICH build just ran. That
-# is not hypothetical: v1.15-rc1 shipped a bundle stamped
-# "v1.14-14-g24cab54e-dirty" and it was only caught by reading the plist back off
-# five machines. An explicit QS_PORT_VERSION in the environment still wins.
+echo "[make-dmg] stage Quakespasm.app"
+# Defaults to $VERSION, the label this image is named after, so the DMG and the
+# .app inside it cannot disagree; an explicit QS_PORT_VERSION still wins.
 QS_PORT_VERSION="${QS_PORT_VERSION:-$VERSION}"
-/usr/libexec/PlistBuddy \
-  -c "Set :CFBundleShortVersionString 0.97.0-oldmac-$QS_PORT_VERSION" \
-  -c "Add :CFBundleVersion string $QS_PORT_VERSION" \
-  "$APP/Contents/Info.plist" >/dev/null 2>&1 || \
-/usr/libexec/PlistBuddy \
-  -c "Set :CFBundleShortVersionString 0.97.0-oldmac-$QS_PORT_VERSION" \
-  -c "Set :CFBundleVersion $QS_PORT_VERSION" \
-  "$APP/Contents/Info.plist" >/dev/null
-echo "[make-dmg] bundle version: 0.97.0-oldmac-$QS_PORT_VERSION"
-
-# Read it straight back. PlistBuddy's Add-then-Set fallback above fails silently
-# if both branches error, and an unstamped bundle is exactly the defect this
-# block exists to prevent.
-STAMPED=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist" 2>/dev/null || echo '')
-[ "$STAMPED" = "$QS_PORT_VERSION" ] || {
-  echo "[make-dmg] .app CFBundleVersion is '$STAMPED', expected '$QS_PORT_VERSION'" >&2; exit 1; }
-echo "[make-dmg] bundle version verified: $STAMPED"
-
-cp    "$REPO_ROOT/MacOSX/QuakeSpasm.icns"    "$RESOURCES/"
-cp -r "$REPO_ROOT/MacOSX/English.lproj"      "$RESOURCES/"
-cp    "$REPO_ROOT/MacOSX/codecs/lib"/*.dylib "$APP/Contents/MacOS/"
-# cp -a, NOT -r or -R. Both of those FOLLOW the symlinks that make a versioned
-# framework a framework, so SDL.framework/Versions/Current stops being a link to
-# A and becomes a second real copy of it. Measured: 2.0M as a proper framework,
-# 4.5M flattened. Two consequences, and the second is fatal:
-#   1. the image carries every framework twice over;
-#   2. codesign refuses a flattened framework with "bundle format is ambiguous
-#      (could be app or framework)", so the .app cannot be signed at all, and an
-#      unsigned/invalid bundle is killed on Apple Silicon before it runs.
-cp -a "$REPO_ROOT/MacOSX/SDL.framework"      "$APP/Contents/MacOS/"
-# SDL2 for the arm64 slice (the only one that links SDL2 rather than SDL 1.2,
-# build-arm64.sh) is NOT optional — omitting it means the app dies at launch on
-# every Apple Silicon Mac, before main(), with
-#   Termination Reason: Namespace DYLD, Code 1, Library missing
-#   Library not loaded: @executable_path/libSDL2.dylib
-# which macOS shows as "Quakespasm quit unexpectedly", reading like an engine
-# crash rather than a missing file. Shipped broken in v1.15. Through v1.15.17
-# this was a second `cp -a` of MacOSX/SDL2.framework here; #61 (v1.15.18)
-# replaced that Framework with a vendored MacOSX/codecs/lib/libSDL2.dylib, so
-# it now arrives via the *.dylib glob above — nothing extra to copy, but the
-# requirement (and the exact crash if it's ever missing again) is unchanged.
-cp    "$BIN" "$APP/Contents/MacOS/quakespasm"
-chmod +x "$APP/Contents/MacOS/quakespasm"
+# shellcheck source=scripts/stage-app.sh
+. "$REPO_ROOT/scripts/stage-app.sh"
+stage_app "$APP" "$BIN" "$QS_PORT_VERSION"
 # Engine's own pak (menu/UI assets) ships in the gamedir root, beside id1/.
 cp    "$REPO_ROOT/Quake/quakespasm.pak" "$GAMEDIR/"
 
@@ -314,31 +229,6 @@ cp    "$REPO_ROOT/Quake/quakespasm.pak" "$GAMEDIR/"
 # folder-drag.
 cp "$REPO_ROOT/scripts/bundle/Fix-Launch-Problems.command" "$GAMEDIR/Fix Launch Problems.command"
 chmod +x "$GAMEDIR/Fix Launch Problems.command"
-# Per-arch baselines + per-machine overlays, picked at boot by host.c.
-#
-# Shipped COMMENT-STRIPPED, and that is not cosmetic. Quake's Cbuf_Execute
-# splits a line on ';' as well as on newline (cmd.c:162), and it does that
-# BEFORE it decides whether the line is a '//' comment. So a semicolon inside a
-# comment ends the comment as far as the command buffer is concerned, and
-# everything after it is executed. Every config in this port had between 2 and
-# 11 of them, including, with some irony, the comment in autoexec-ppc970.cfg
-# that warns not to put semicolons in comments.
-#
-# Seen on hardware: a G5 quad logged two "Unknown command `" lines at startup,
-# one for each semicolon in that warning. Harmless there, but only by luck. The
-# text after a semicolon is whatever the prose happened to say, and if its first
-# word matches a real command or cvar it will be run with the rest of the
-# sentence as arguments.
-#
-# Stripping also keeps the combined baseline + overlay well inside Cbuf's fixed
-# 8 KB, which is the same reason the Quake II port strips its own.
-for cfg in ppc750 ppc7400 ppc970 i386 x86_64 arm64 yosemite sawtooth quicksilver mini-g4 mini-intel mini-sl imac-2019 imac-g5 imac-g4; do
-  sed -e 's,//.*,,' -e 's/[[:space:]]*$//' \
-      "$REPO_ROOT/scripts/bundle/autoexec-$cfg.cfg" \
-    | grep -v '^[[:space:]]*$' \
-    > "$RESOURCES/autoexec-$cfg.cfg"
-done
-
 # ---- user-facing README inside the image ---------------------------------
 cat > "$IMG/README.txt" <<EOF
 QuakeSpasm - Old-Mac fat build ($VERSION)
@@ -470,82 +360,9 @@ Quakespasm/Quakespasm.app/Contents/MacOS/libxmp.dylib \
 Quakespasm/Quakespasm.app/Contents/MacOS/libSDL2.dylib \
 Quakespasm/Quakespasm.app/Contents/MacOS/SDL.framework/Versions/A/SDL"
 
-# ---- ad-hoc code-sign the staged bundle ----------------------------------
-# REQUIRED for Apple Silicon. macOS on arm64 refuses to map a page whose code
-# signature does not validate, and kills the process:
-#
-#   Termination Reason: CODESIGNING, Invalid Page
-#   EXC_BAD_ACCESS ... SIGKILL (Code Signature Invalid)
-#
-# The prebuilt codec dylibs in MacOSX/codecs/lib are in exactly that state:
-# `codesign -v` reports "invalid signature (code or signature have been
-# modified)" on nine of them, because they were signed once and then had extra
-# architecture slices lipo'd in. An INVALID signature is worse than none: an
-# unsigned binary gets an implicit ad-hoc identity, a broken one is rejected.
-#
-# It also fixes a second, less obvious symptom. macOS keys its privacy grants
-# (the "wants to access files in your Desktop folder" prompt) on the app's code
-# identity, so a bundle whose identity is unstable re-prompts on every launch.
-#
-# Signed here rather than on DMG_HOST because DMG_HOST is a Tiger G4, which has
-# no codesign and no notion of arm64. Signed BEFORE SRC_SUMS is computed so the
-# end-to-end byte verification below hashes the files as they will ship.
-#
-# Nested-first order matters: signing the bundle before its contents would be
-# invalidated by signing the contents afterwards.
-if command -v codesign >/dev/null 2>&1; then
-	echo "[make-dmg] ad-hoc code-signing the staged bundle"
-	SAPP="$APP"  # $GAMEDIR/Quakespasm.app
-	# Order is not optional. codesign validates a bundle's nested code when it
-	# signs the bundle, so anything inside must already be signed:
-	#   1. plain dylibs beside the executable  (skip anything inside a framework)
-	#   2. each framework, signed as a DIRECTORY, never by its inner binary path
-	#   3. the .app last, which signs the main executable as part of it
-	# Signing the executable directly instead fails with
-	#   "code object is not signed at all / In subcomponent: libopus.dylib"
-	find "$SAPP" -type f -name '*.dylib' -not -path '*.framework/*' -print0 \
-	  | while IFS= read -r -d '' f; do
-			codesign --force --sign - "$f" >/dev/null 2>&1 \
-			  || echo "[make-dmg] WARN: could not sign ${f#$SAPP/}" >&2
-		done
-	for fw in "$SAPP"/Contents/MacOS/*.framework "$SAPP"/Contents/Frameworks/*.framework; do
-		[ -d "$fw" ] || continue
-		# A versioned framework may only have symlinks and Versions/ at its root.
-		# SDL.framework ships License.rtf, ReadMe.txt and UniversalBinaryNotes.rtf
-		# there, and codesign refuses the lot with
-		#   "unsealed contents present in the root directory of an embedded
-		#    framework"
-		# Move them under Versions/A/Resources rather than delete them: they are
-		# the upstream licence and notes and should still ship.
-		for stray in "$fw"/*; do
-			[ -L "$stray" ] && continue
-			[ "$(basename "$stray")" = "Versions" ] && continue
-			mkdir -p "$fw/Versions/A/Resources"
-			mv "$stray" "$fw/Versions/A/Resources/" 2>/dev/null || true
-		done
-		codesign --force --sign - "$fw" >/dev/null 2>&1 \
-		  || echo "[make-dmg] WARN: could not sign $(basename "$fw")" >&2
-	done
-	codesign --force --sign - "$SAPP" >/dev/null 2>&1 \
-	  || echo "[make-dmg] WARN: could not sign the .app bundle" >&2
-
-	# Assert it took, on the bundle AND on every Mach-O in it. A silently
-	# unsigned bundle is exactly the defect this block exists to prevent, so it
-	# fails the build rather than shipping.
-	codesign -v "$SAPP" >/dev/null 2>&1 || {
-		echo "[make-dmg] FATAL: the .app bundle signature does not validate" >&2; exit 1; }
-	BADSIG=$(find "$SAPP" -type f \( -name '*.dylib' -o -perm -u+x \) 2>/dev/null \
-	  | while IFS= read -r f; do
-			file "$f" 2>/dev/null | grep -q 'Mach-O' || continue
-			codesign -v "$f" >/dev/null 2>&1 || echo "  ${f#$SAPP/}"
-		done)
-	[ -z "$BADSIG" ] || {
-		echo "[make-dmg] FATAL: still not validly signed:" >&2
-		echo "$BADSIG" >&2; exit 1; }
-	echo "[make-dmg] signatures verified: bundle + every Mach-O inside it"
-else
-	echo "[make-dmg] WARN: no codesign here; the bundle will NOT run on Apple Silicon" >&2
-fi
+# ---- ad-hoc code-sign the staged bundle (before SRC_SUMS, so the byte check
+# below hashes the files as they ship; DMG_HOST is a Tiger G4 with no codesign)
+sign_app "$APP"
 
 # Quarantine clear + LaunchServices re-register on the STAGED bundle, before
 # hdiutil packages it (issue #35, shared primitive from

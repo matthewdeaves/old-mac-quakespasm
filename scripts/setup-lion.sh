@@ -13,7 +13,8 @@
 
 set -euo pipefail
 
-LION="${BUILD_HOST:-${LION:-mini-intel}}"
+LION="${BUILD_HOST:-${LION:?set BUILD_HOST to a Lion build host (scripts/shared.sh fleet-hosts.sh --role build)}}"
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Claim the machine for the whole run. This is a long, destructive provisioning
@@ -41,16 +42,16 @@ for arg in "$@"; do
 done
 
 echo "[setup-lion] target host: $LION"
-ssh "$LION" 'echo "[setup-lion] connected: $(hostname -s) $(sw_vers -productVersion)"'
+ssh $SSH_OPTS "$LION" 'echo "[setup-lion] connected: $(hostname -s) $(sw_vers -productVersion)"'
 
 # 1. Verify or install Xcode 3.2.6 + SDKs ------------------------------------
 if [ "$SKIP_XCODE" = "0" ]; then
-  if ssh "$LION" '[ -x /usr/bin/gcc-4.0 ] && [ -d /Developer/SDKs/MacOSX10.4u.sdk ]'; then
+  if ssh $SSH_OPTS "$LION" '[ -x /usr/bin/gcc-4.0 ] && [ -d /Developer/SDKs/MacOSX10.4u.sdk ]'; then
     echo "[setup-lion] Xcode 3.2.6 + 10.4u SDK already in place"
   else
     echo "[setup-lion] uploading Xcode 3.2.6 DMG"
     rsync -av --partial --append-verify --inplace --timeout=120 \
-      -e 'ssh -o ServerAliveInterval=15' \
+      -e "ssh $SSH_OPTS" \
       "$REPO_ROOT/prereqs/xcode_3.2.6_and_ios_sdk_4.3.dmg" \
       "$LION:Downloads/" | tail -3
 
@@ -72,9 +73,9 @@ MSG
   fi
 
   # SDK packages from Xcode 3.2.6 (skip if already in place)
-  if ! ssh "$LION" '[ -d /Developer/SDKs/MacOSX10.4u.sdk ]'; then
+  if ! ssh $SSH_OPTS "$LION" '[ -d /Developer/SDKs/MacOSX10.4u.sdk ]'; then
     echo "[setup-lion] installing 10.4u SDK package..."
-    ssh "$LION" 'cd /Volumes/"Xcode and iOS SDK"/Packages 2>/dev/null || hdiutil attach ~/Downloads/xcode_3.2.6_and_ios_sdk_4.3.dmg
+    ssh $SSH_OPTS "$LION" 'cd /Volumes/"Xcode and iOS SDK"/Packages 2>/dev/null || hdiutil attach ~/Downloads/xcode_3.2.6_and_ios_sdk_4.3.dmg
     sudo installer -pkg "/Volumes/Xcode and iOS SDK/Packages/MacOSX10.4.Universal.pkg" -target /
     sudo installer -pkg "/Volumes/Xcode and iOS SDK/Packages/MacOSX10.5.pkg" -target /
     [ -d /SDKs/MacOSX10.4u.sdk ] && sudo mv /SDKs/MacOSX10.4u.sdk /Developer/SDKs/
@@ -85,14 +86,14 @@ MSG
 fi
 
 # 2. Extract 10.3.9 SDK from Xcode 2.5 DMG ----------------------------------
-if ! ssh "$LION" '[ -d /Developer/SDKs/MacOSX10.3.9.sdk ]'; then
+if ! ssh $SSH_OPTS "$LION" '[ -d /Developer/SDKs/MacOSX10.3.9.sdk ]'; then
   echo "[setup-lion] uploading Xcode 2.5 DMG (for 10.3.9 SDK only)"
   rsync -av --partial --append-verify --inplace --timeout=120 \
-    -e 'ssh -o ServerAliveInterval=15' \
+    -e "ssh $SSH_OPTS" \
     "$REPO_ROOT/prereqs/xcode25_8m2558_developerdvd.dmg" \
     "$LION:Downloads/" | tail -3
   echo "[setup-lion] extracting 10.3.9 SDK payload (no full Xcode 2.5 install)"
-  ssh "$LION" 'hdiutil attach -nobrowse ~/Downloads/xcode25_8m2558_developerdvd.dmg | tail -1
+  ssh $SSH_OPTS "$LION" 'hdiutil attach -nobrowse ~/Downloads/xcode25_8m2558_developerdvd.dmg | tail -1
   rm -rf /tmp/sdk103 && mkdir -p /tmp/sdk103 && cd /tmp/sdk103
   gunzip -c "/Volumes/Xcode Tools/Packages/Packages/MacOSX10.3.9.pkg/Contents/Archive.pax.gz" | pax -r
   SRC=$(find /tmp/sdk103 -maxdepth 6 -type d -name "MacOSX10.3.9.sdk" | head -1)
@@ -107,11 +108,11 @@ fi
 # 3. Build Panther SDL (only needed if SDL-panther.dylib isn't in repo) ------
 if [ "$SKIP_SDL" = "0" ] && [ ! -f "$REPO_ROOT/MacOSX/SDL-panther.dylib" ]; then
   echo "[setup-lion] uploading SDL 1.2.15 source"
-  rsync -av --partial --inplace -e 'ssh -o ServerAliveInterval=15' \
+  rsync -av --partial --inplace -e "ssh $SSH_OPTS" \
     "$REPO_ROOT/prereqs/SDL-1.2.15.tar.gz" "$LION:/tmp/" | tail -2
 
   echo "[setup-lion] building Panther SDL"
-  ssh "$LION" 'cd /tmp && rm -rf SDL-1.2.15 && tar xzf SDL-1.2.15.tar.gz && cd SDL-1.2.15
+  ssh $SSH_OPTS "$LION" 'cd /tmp && rm -rf SDL-1.2.15 && tar xzf SDL-1.2.15.tar.gz && cd SDL-1.2.15
   CC=/usr/bin/gcc-4.0 \
   CFLAGS="-arch ppc -isysroot /Developer/SDKs/MacOSX10.3.9.sdk -mmacosx-version-min=10.3 -O2" \
   LDFLAGS="-arch ppc -isysroot /Developer/SDKs/MacOSX10.3.9.sdk -mmacosx-version-min=10.3" \
@@ -131,5 +132,5 @@ fi
 echo
 echo "[setup-lion] DONE. Lion is ready."
 echo "[setup-lion] verify:"
-ssh "$LION" '/usr/bin/gcc-4.0 --version | head -1
+ssh $SSH_OPTS "$LION" '/usr/bin/gcc-4.0 --version | head -1
 echo "/Developer/SDKs:"; ls /Developer/SDKs/'

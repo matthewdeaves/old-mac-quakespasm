@@ -57,7 +57,7 @@ BENCH_DEMO="${BENCH_DEMO:-$SMOKE_DEMO}"
 
 _sh_host() {
 	if [ "$1" = workstation ]; then shift; bash -c "$1"
-	else local h="$1"; shift; ssh -o BatchMode=yes -o ConnectTimeout=15 "$h" "$1"; fi
+	else local h="$1"; shift; ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$h" "$1"; fi
 }
 
 bench_launch() {

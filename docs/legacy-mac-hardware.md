@@ -71,14 +71,10 @@ Full text of the rules that `.claude/rules/legacy-mac-hardware.md` summarises: b
 - **No `pkill` on Tiger or Panther.** `killall` by name, out of `ps` if needed.
 - **Panther's `/bin/sleep` is integer-only**, `sleep 0.2` returns immediately
   on 10.3 (Tiger fixes it). Poll loops on the G3 use `sleep 1`.
-- **Leopard's `sudo` has no `-n`**, so `qsreboot.sh`'s Tier-1 silently fails on
-  10.5; plain `sudo /sbin/reboot` works with the NOPASSWD entry.
-- **`qsreboot.sh`'s Tier 2 (`osascript ... Finder ... restart`) silently
-  no-ops with no console user logged in.** Measured on quad-tiger 2026-08-28:
-  returned rc=0, machine's uptime kept climbing through the "reboot". Tier 1
-  (direct `/sbin/reboot` via the NOPASSWD sudoers entry, `qsreboot-setup.sh`
-  installs it) is the one that actually works headless; don't trust a clean
-  Tier-2 exit as proof a machine restarted on an unattended bench box.
+- **Leopard's `sudo` has no `-n`**; use plain `sudo /sbin/reboot` with the
+  NOPASSWD entry. A Finder-driven restart (`osascript`) silently no-ops with no
+  console user logged in (measured 2026-08-28: rc=0, uptime kept climbing), so
+  on an unattended box only the direct `/sbin/reboot` counts as a restart.
 - **G5 must support Panther 10.3.9 and later** (user requirement, 2026-09-08).
   Older builds deliberately targeted 10.5 and crashed in dyld on Panther/Tiger.
   The current g5 case uses the 10.3.9 SDK, min-10.3 and the same Carbon/AltiVec

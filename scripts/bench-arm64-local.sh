@@ -115,7 +115,7 @@ RENDERED_RES="$RES"
 for i in $(seq 1 "$RUNS"); do
   echo "[bench-arm64 $DEMO $RES] run $i/$RUNS"
   [ -f "$BASE/qconsole.log" ] && mv -f "$BASE/qconsole.log" "$BASE/qconsole.prev.log"
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086 # FS_ARGS and EXTRA_CVARS are cvar lists, split on purpose
   "$BIN" -nolauncher -basedir "$BASE" -nosound -condebug -noarchautoexec \
     +vid_width "$W" +vid_height "$H" $FS_ARGS \
     ${EXTRA_CVARS:+$EXTRA_CVARS }+timedemo "$DEMO" > /dev/null 2>&1 &

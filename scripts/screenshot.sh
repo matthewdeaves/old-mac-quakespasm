@@ -4,7 +4,7 @@
 # machine's ~/oldmac/quakespasm and (optionally) fetches copies back to the
 # orchestrator for blog/post-mortem use.
 #
-# usage: scripts/screenshot.sh <yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019|qemu-tiger3d> [--width WxH] [--no-fetch]
+# usage: scripts/screenshot.sh <alias> [--width WxH] [--no-fetch]
 #
 # pre:   /Applications/QuakeSpasm installed (scripts/deploy.sh or deploy-dmg.sh).
 #        Host must reach login (ssh works). qemu-tiger3d must already be up
@@ -49,9 +49,10 @@
 # rendering stack).
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
 if [ $# -lt 1 ]; then
-  echo "usage: $0 <yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019|qemu-tiger3d> [--width WIDTHxHEIGHT] [--no-fetch]" >&2
+  echo "usage: $0 <alias> [--width WIDTHxHEIGHT] [--no-fetch]" >&2
   exit 2
 fi
 
@@ -114,13 +115,13 @@ if [ "$TARGET" = "qemu-tiger3d" ]; then
 
   # Keep SSH alive until the engine exits: Tiger GUI startup needs its
   # bootstrap session. A cfg quits through the engine, never SIGKILL.
-  ssh "$TARGET" 'ps -axc -o ucomm | grep -E "^(quakespasm|ioquake3|quake2|xash3d|xash3d.bin|Aleph One) *$"' && {
+  ssh $SSH_OPTS "$TARGET" 'ps -axc -o ucomm | grep -E "^(quakespasm|ioquake3|quake2|xash3d|xash3d.bin|Aleph One) *$"' && {
     echo "[screenshot] a game is already running" >&2; exit 2;
   }
-  ssh "$TARGET" ": > /tmp/qs-vm-screendump.log"
+  ssh $SSH_OPTS "$TARGET" ": > /tmp/qs-vm-screendump.log"
   # build-host#147: the engine starts through the shared launch guard, which
   # refuses if any game runs and arms a guest watchdog; stopped TERM-only.
-  ssh "$TARGET" bash <<REMOTE
+  ssh $SSH_OPTS "$TARGET" bash <<REMOTE
 set -e
 cd /Applications/QuakeSpasm
 [ ! -e id1/vmshot.cfg ] || { echo "vmshot.cfg already exists" >&2; exit 2; }
@@ -132,15 +133,15 @@ cd /Applications/QuakeSpasm
 } > id1/vmshot.cfg
 REMOTE
   GPID=""
-  trap '[ -n "$GPID" ] && "$_PICK" launch-game.sh --stop "$TARGET" "$GPID" >/dev/null 2>&1; ssh "$TARGET" "rm -f /Applications/QuakeSpasm/id1/vmshot.cfg" >/dev/null 2>&1; true' EXIT
+  trap '[ -n "$GPID" ] && "$_PICK" launch-game.sh --stop "$TARGET" "$GPID" >/dev/null 2>&1; ssh $SSH_OPTS "$TARGET" "rm -f /Applications/QuakeSpasm/id1/vmshot.cfg" >/dev/null 2>&1; true' EXIT
   GPID="$("$_PICK" launch-game.sh "$TARGET" quakespasm --max-secs 600 -- \
     sh -c "cd /Applications/QuakeSpasm && exec ./Quakespasm.app/Contents/MacOS/quakespasm -nolauncher -basedir . -nosound -condebug -fullscreen -width $WIDTH -height $HEIGHT +playdemo $DEMO +exec vmshot.cfg > /tmp/qs-vm-screendump.log 2>&1" \
     | awk '/^PID/ {print $2}')" || true
   [ -n "$GPID" ] || { echo "[screenshot] launch refused or failed" >&2; exit 2; }
   captured=0
   for ((i=0; i<120; i++)); do
-    ssh "$TARGET" "kill -0 $GPID" 2>/dev/null || break
-    if ssh "$TARGET" 'grep -q VM_CAPTURE_READY /tmp/qs-vm-screendump.log'; then
+    ssh $SSH_OPTS "$TARGET" "kill -0 $GPID" 2>/dev/null || break
+    if ssh $SSH_OPTS "$TARGET" 'grep -q VM_CAPTURE_READY /tmp/qs-vm-screendump.log'; then
       "$_PICK" qemu-vm.sh screendump "$OUT_PNG"
       captured=1
       break
@@ -165,10 +166,7 @@ REMOTE
 fi
 
 # TARGET == SSH alias.
-case "$TARGET" in
-  yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019) HOST="$TARGET" ;;
-  *) echo "unknown target: $TARGET" >&2; exit 2 ;;
-esac
+HOST="$TARGET"
 
 # Demo playback schedule. We use Quake's stock demos (id1/pak0.pak ships
 # demo1.dem, demo2.dem, demo3.dem) instead of teleporting via setpos to
@@ -274,7 +272,7 @@ MANIFEST_TEXT="$(manifest)"
 #   3. wait for it to exit (or TERM after timeout)
 #   4. mkdir the output folder, move PNGs there, write manifest
 # shellcheck disable=SC2087 # client-side expansion of the paths is intended
-ssh "$HOST" bash <<EOF
+ssh $SSH_OPTS "$HOST" bash <<EOF
 set -e
 cd "$REMOTE_QUAKE"
 
@@ -324,15 +322,15 @@ SHOT_GPID="$("$_PICK" launch-game.sh "$HOST" quakespasm --max-secs "$((SHOT_TIME
 [ -n "$SHOT_GPID" ] || { echo "[screenshot] launch refused or failed on $HOST" >&2; exit 2; }
 # Wait for engine exit, but cap wall time. Tiger has no /usr/bin/seq, so a
 # counter loop.
-ssh "$HOST" "j=0; while [ \$j -lt $SHOT_TIMEOUT ] && kill -0 $SHOT_GPID 2>/dev/null; do sleep 1; j=\$((j+1)); done" || true
-if ssh "$HOST" "kill -0 $SHOT_GPID" 2>/dev/null; then
+ssh $SSH_OPTS "$HOST" "j=0; while [ \$j -lt $SHOT_TIMEOUT ] && kill -0 $SHOT_GPID 2>/dev/null; do sleep 1; j=\$((j+1)); done" || true
+if ssh $SSH_OPTS "$HOST" "kill -0 $SHOT_GPID" 2>/dev/null; then
   echo "[screenshot] engine still running after $SHOT_TIMEOUT s, sending SIGTERM"
 fi
 "$_PICK" launch-game.sh --stop "$HOST" "$SHOT_GPID" >&2 && SHOT_GPID="" || {
   echo "[screenshot] engine pid $SHOT_GPID survived TERM; quit it by hand" >&2; exit 1; }
 
 # shellcheck disable=SC2087 # client-side expansion of the paths is intended
-ssh "$HOST" bash <<EOF
+ssh $SSH_OPTS "$HOST" bash <<EOF
 set -e
 cd "$REMOTE_QUAKE"
 DEST="$REMOTE_DESKTOP_DIR"
@@ -368,7 +366,7 @@ if [ "$DO_FETCH" -eq 1 ]; then
   # Hoisted out of the rsync line. It used to be an inline $(ssh ...): if that
   # ssh failed the substitution went empty and rsync fetched from
   # "quakespasm-screens-/", a wrong path rather than a visible error.
-  REMOTE_HN="$(ssh "$HOST" 'hostname -s')"
+  REMOTE_HN="$(ssh $SSH_OPTS "$HOST" 'hostname -s')"
 
   # rsync's status is captured, not piped. It used to end in
   # `| tail -8 || true`, which discarded it twice over, so a failed fetch was
@@ -377,7 +375,7 @@ if [ "$DO_FETCH" -eq 1 ]; then
   # reported a pass for a run that fetched nothing.
   RSYNC_LOG="$(mktemp -t qs-screenshot-rsync)"
   RSYNC_RC=0
-  rsync -av --partial -e ssh \
+  rsync -av --partial -e "ssh $SSH_OPTS" \
     "$HOST:oldmac/quakespasm/screens-$REMOTE_HN/" \
     "$LOCAL_FETCH_DIR/" > "$RSYNC_LOG" 2>&1 || RSYNC_RC=$?
   tail -8 "$RSYNC_LOG"

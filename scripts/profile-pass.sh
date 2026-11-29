@@ -2,32 +2,22 @@
 #
 # profile-pass.sh — capture per-function hot lists across the bench matrix.
 #
-# Two profilers per target class:
-#   - G3 (yosemite): gprof via -pg-instrumented binary. Runs Quake with
-#     `+timedemo demo3 +quit` so the program exits cleanly and libgmon
-#     writes gmon.out next to the binary. Then gprof on Ubuntu (the
-#     cross-build host has the symbols, but we run gprof here for
-#     portability — gmon.out is architecture-agnostic in format and the
-#     binary carries the symbol table).
-#   - G4 trio (sawtooth/quicksilver/mini-g4): Apple `sample(1)` —
-#     statistical stack sampler, no recompilation needed. Attaches to a
-#     running PID for N seconds, prints stack-aggregation report.
+# Two profilers, each on hosts you name:
+#   --gprof HOST    gprof via a -pg-instrumented binary (a G3 class host). Runs
+#                   `+timedemo demoN +quit` so libgmon writes gmon.out; gprof runs
+#                   here, on the local build/quakespasm-g3.
+#   --sample HOST   Apple `sample(1)` statistical sampler (repeatable), no
+#                   recompilation: attaches to the running PID for N seconds.
 #
-# Output:
-#   benchmarks/profile/<commit>/<host>_<demo>_<res>.gprof   (G3)
-#   benchmarks/profile/<commit>/<host>_<demo>_<res>.sample  (G4 trio)
-#   benchmarks/profile/<commit>/SUMMARY.md                  (top-30 cross-machine)
+# Output (benchmarks/profile/<commit>/):
+#   <host>_<demo>_<res>.gprof / .sample, and SUMMARY.md (top-30 cross-machine)
 #
-# Pre-requisites:
-#   - For G3: build/quakespasm-g3 must be `BUILD_PG=1` instrumented.
-#     Build with: `BUILD_PG=1 scripts/build.sh g3` then deploy to yosemite.
-#   - For G4 trio: standard build/quakespasm-g4 deployed already.
-#   - Ubuntu workstation must have gprof (binutils package) for G3 post-process.
+# For --gprof: build with `BUILD_PG=1 scripts/build.sh g3`, deploy it, and have
+# gprof (binutils) installed here.
 #
 # Usage:
 #   scripts/profile-pass.sh [--demo demoN] [--res WxH] [--sample-secs N]
-#                           [--no-yosemite] [--no-sawtooth] [--no-quicksilver]
-#                           [--no-mini-g4]
+#                           [--gprof HOST] [--sample HOST]...
 #   Defaults: demo3 1024x768, sample 30 seconds.
 #
 # Why demo3: dlight-heavy demo where the renderer hot loops are exercised.
@@ -38,13 +28,15 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
+export SSH_OPTS
 
 # This script launches the engine on up to four machines in one run, so it
 # cannot claim one host up front the way bench.sh and screenshot.sh do. Each
 # engine-launching ssh is wrapped in its own claim instead, via the picker's
 # `--run HOST tag -- cmd` form. See scripts/pick-bench-host.sh and issue #18.
 #
-# KNOWN GAP, stated rather than papered over: the yosemite -pg probe below is a
+# KNOWN GAP, stated rather than papered over: the -pg probe below is a
 # read-only `nm` and runs unclaimed, so between the probe and the claimed run
 # another repo can take the box. The probe cannot disturb anyone -- it reads a
 # file -- and the run itself is now serialised, which is the harm that mattered.
@@ -76,26 +68,26 @@ _profile_launch () {  # _profile_launch <host> <cmd-tail>; sets PGID or returns 
   [ -n "$PGID" ] || { echo "[profile-pass] $h: launch refused or failed" >&2; return 3; }
 }
 
-_profile_yosemite () {
+_profile_gprof () {  # HOST is exported by the caller
   # +quit so libgmon writes gmon.out on a clean exit; capped in case the
   # timedemo hangs (then gmon.out is sacrificed, the demo didn't run anyway).
-  ssh yosemite "cd /Applications/QuakeSpasm && rm -f gmon.out && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }"
-  _profile_launch yosemite "+timedemo $DEMO +quit" || return 3
-  ssh yosemite "i=0; while [ \$i -lt 360 ] && kill -0 $PGID 2>/dev/null; do sleep 1; i=\$((i+1)); done" || true
-  if ssh yosemite "kill -0 $PGID" 2>/dev/null; then
-    echo "[profile-pass] yosemite timedemo did not exit cleanly; stopping"
+  ssh $SSH_OPTS "$HOST" "cd /Applications/QuakeSpasm && rm -f gmon.out && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }"
+  _profile_launch "$HOST" "+timedemo $DEMO +quit" || return 3
+  ssh $SSH_OPTS "$HOST" "i=0; while [ \$i -lt 360 ] && kill -0 $PGID 2>/dev/null; do sleep 1; i=\$((i+1)); done" || true
+  if ssh $SSH_OPTS "$HOST" "kill -0 $PGID" 2>/dev/null; then
+    echo "[profile-pass] $HOST timedemo did not exit cleanly; stopping"
   fi
-  "$_PICK" launch-game.sh --stop yosemite "$PGID" >&2 || echo "[profile-pass] yosemite pid $PGID survived TERM; quit it by hand" >&2
-  ssh yosemite "cd /Applications/QuakeSpasm && ls -la gmon.out qconsole.log 2>/dev/null | head -3"
+  "$_PICK" launch-game.sh --stop "$HOST" "$PGID" >&2 || echo "[profile-pass] $HOST pid $PGID survived TERM; quit it by hand" >&2
+  ssh $SSH_OPTS "$HOST" "cd /Applications/QuakeSpasm && ls -la gmon.out qconsole.log 2>/dev/null | head -3"
 }
 
 _profile_sample () {
   # Long timedemo, then `sample` against the engine pid for SAMPLE_SECS.
-  ssh "$HOST" "cd /Applications/QuakeSpasm && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }"
+  ssh $SSH_OPTS "$HOST" "cd /Applications/QuakeSpasm && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }"
   _profile_launch "$HOST" "+timedemo $DEMO" || return 3
   # Give SDL+OpenGL ~3s to come up before sample attaches; otherwise sample's
   # first samples land in window-creation code, not the perf loop we want.
-  ssh "$HOST" "sleep 3
+  ssh $SSH_OPTS "$HOST" "sleep 3
     if kill -0 $PGID 2>/dev/null; then
       sample $PGID $SAMPLE_SECS -file /tmp/sample.out > /dev/null 2>&1 || true
     else
@@ -103,30 +95,26 @@ _profile_sample () {
       ls -la /tmp/sample.out 2>/dev/null || true
     fi"
   "$_PICK" launch-game.sh --stop "$HOST" "$PGID" >&2 || echo "[profile-pass] $HOST pid $PGID survived TERM; quit it by hand" >&2
-  ssh "$HOST" "cd /Applications/QuakeSpasm && ls -la /tmp/sample.out qconsole.log 2>/dev/null | head -3"
+  ssh $SSH_OPTS "$HOST" "cd /Applications/QuakeSpasm && ls -la /tmp/sample.out qconsole.log 2>/dev/null | head -3"
 }
 # _claim runs its command under the picker in a child process, so the helpers
 # and the variables they read have to be exported.
-export -f _profile_launch _profile_yosemite _profile_sample
+export -f _profile_launch _profile_gprof _profile_sample
 export W H DEMO SAMPLE_SECS _PICK
 
 DEMO=demo3
 RES=1024x768
 SAMPLE_SECS=30
-SKIP_YOSEMITE=0
-SKIP_SAWTOOTH=0
-SKIP_QUICKSILVER=0
-SKIP_MINI_G4=0
+GPROF_HOST=""
+SAMPLE_HOSTS=()
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --demo)         DEMO="$2"; shift 2 ;;
     --res)          RES="$2";  shift 2 ;;
     --sample-secs)  SAMPLE_SECS="$2"; shift 2 ;;
-    --no-yosemite)    SKIP_YOSEMITE=1; shift ;;
-    --no-sawtooth)    SKIP_SAWTOOTH=1; shift ;;
-    --no-quicksilver) SKIP_QUICKSILVER=1; shift ;;
-    --no-mini-g4)     SKIP_MINI_G4=1; shift ;;
+    --gprof)        GPROF_HOST="$2"; shift 2 ;;
+    --sample)       SAMPLE_HOSTS+=("$2"); shift 2 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
@@ -141,35 +129,36 @@ echo "[profile-pass] commit $COMMIT, demo=$DEMO, res=${W}x${H}"
 echo "[profile-pass] output → $OUT_DIR/"
 
 # ---------------------------------------------------------------------------
-# G3 yosemite: gprof via -pg instrumented binary
+# --gprof host: gprof via -pg instrumented binary
 # ---------------------------------------------------------------------------
-if [ "$SKIP_YOSEMITE" = "0" ]; then
+if [ -n "$GPROF_HOST" ]; then
+  HOST="$GPROF_HOST"; export HOST
   echo ""
-  echo "[profile-pass] === G3 yosemite gprof capture ==="
+  echo "[profile-pass] === $HOST gprof capture ==="
 
-  # Sanity check: the binary on yosemite must be -pg instrumented. The
+  # Sanity check: the binary on $HOST must be -pg instrumented. The
   # `nm` symbol __mcount appears in any -pg binary (libgmon hook).
-  if ! ssh yosemite "nm /Applications/QuakeSpasm/Quakespasm.app/Contents/MacOS/quakespasm 2>/dev/null | grep -q __mcount\\\$"; then
-    echo "[profile-pass] WARN: yosemite binary not -pg instrumented."
+  if ! ssh $SSH_OPTS "$HOST" "nm /Applications/QuakeSpasm/Quakespasm.app/Contents/MacOS/quakespasm 2>/dev/null | grep -q __mcount\\\$"; then
+    echo "[profile-pass] WARN: $HOST binary not -pg instrumented."
     echo "[profile-pass]       Build with: BUILD_PG=1 scripts/build.sh g3"
-    echo "[profile-pass]       Deploy:     scripts/deploy.sh yosemite"
+    echo "[profile-pass]       Deploy:     scripts/deploy.sh $HOST"
     echo "[profile-pass]       Skipping G3 gprof capture."
   else
-    echo "[profile-pass] yosemite binary is -pg instrumented (good)"
+    echo "[profile-pass] $HOST binary is -pg instrumented (good)"
 
     # Run with +quit so libgmon writes gmon.out on clean exit.
     # Don't kill the process; let timedemo+quit drive it. Use a
     # timeout in case timedemo hangs (paranoia).
-    _claim yosemite bash -c _profile_yosemite
+    _claim "$HOST" bash -c _profile_gprof
 
     # Fetch gmon.out + the timedemo line for cross-check.
-    scp -q "yosemite:/Applications/QuakeSpasm/gmon.out" "$OUT_DIR/yosemite_${DEMO}_${RES}.gmon" || {
-      echo "[profile-pass] FAIL: gmon.out missing on yosemite (timedemo may have hung)"
+    scp -q $SSH_OPTS "$HOST:/Applications/QuakeSpasm/gmon.out" "$OUT_DIR/${HOST}_${DEMO}_${RES}.gmon" || {
+      echo "[profile-pass] FAIL: gmon.out missing on $HOST (timedemo may have hung)"
     }
-    scp -q "yosemite:/Applications/QuakeSpasm/qconsole.log" "$OUT_DIR/yosemite_${DEMO}_${RES}.qconsole" || true
+    scp -q $SSH_OPTS "$HOST:/Applications/QuakeSpasm/qconsole.log" "$OUT_DIR/${HOST}_${DEMO}_${RES}.qconsole" || true
 
     # Run gprof on Ubuntu against the local binary copy.
-    if [ -f "$OUT_DIR/yosemite_${DEMO}_${RES}.gmon" ]; then
+    if [ -f "$OUT_DIR/${HOST}_${DEMO}_${RES}.gmon" ]; then
       if ! command -v gprof >/dev/null 2>&1; then
         echo "[profile-pass] WARN: gprof not installed on Ubuntu workstation"
         echo "[profile-pass]       sudo apt install binutils"
@@ -177,15 +166,15 @@ if [ "$SKIP_YOSEMITE" = "0" ]; then
         # We need the SAME binary that wrote gmon.out for symbol resolution.
         # build/quakespasm-g3 is the local copy.
         gprof -b -p -l "$REPO_ROOT/build/quakespasm-g3" \
-          "$OUT_DIR/yosemite_${DEMO}_${RES}.gmon" \
-          > "$OUT_DIR/yosemite_${DEMO}_${RES}.gprof" 2>&1 || {
+          "$OUT_DIR/${HOST}_${DEMO}_${RES}.gmon" \
+          > "$OUT_DIR/${HOST}_${DEMO}_${RES}.gprof" 2>&1 || {
           echo "[profile-pass] WARN: gprof failed (likely PPC vs x86 mismatch — gprof"
           echo "[profile-pass]       on Ubuntu can't always parse Mach-O PPC symbols)."
           echo "[profile-pass]       Falling back: gmon.out captured, parse on a PPC host."
         }
-        if [ -s "$OUT_DIR/yosemite_${DEMO}_${RES}.gprof" ]; then
-          echo "[profile-pass] yosemite gprof report → $OUT_DIR/yosemite_${DEMO}_${RES}.gprof"
-          head -50 "$OUT_DIR/yosemite_${DEMO}_${RES}.gprof"
+        if [ -s "$OUT_DIR/${HOST}_${DEMO}_${RES}.gprof" ]; then
+          echo "[profile-pass] $HOST gprof report → $OUT_DIR/${HOST}_${DEMO}_${RES}.gprof"
+          head -50 "$OUT_DIR/${HOST}_${DEMO}_${RES}.gprof"
         fi
       fi
     fi
@@ -193,28 +182,22 @@ if [ "$SKIP_YOSEMITE" = "0" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# G4 trio: Apple sample(1) statistical profiler
+# --sample hosts: Apple sample(1) statistical profiler
 # ---------------------------------------------------------------------------
-for HOST in sawtooth quicksilver mini-g4; do
-  case "$HOST" in
-    sawtooth)    [ "$SKIP_SAWTOOTH" = "1" ] && continue ;;
-    quicksilver) [ "$SKIP_QUICKSILVER" = "1" ] && continue ;;
-    mini-g4)     [ "$SKIP_MINI_G4" = "1" ] && continue ;;
-  esac
-
+for HOST in ${SAMPLE_HOSTS[@]+"${SAMPLE_HOSTS[@]}"}; do
   echo ""
-  echo "[profile-pass] === G4 $HOST sample($SAMPLE_SECS s) capture ==="
+  echo "[profile-pass] === $HOST sample($SAMPLE_SECS s) capture ==="
 
   # Start quakespasm with a long timedemo, then run `sample` against the PID
   # for SAMPLE_SECS seconds. Kill quakespasm cleanly after sample finishes.
   export HOST
   _claim "$HOST" bash -c _profile_sample
 
-  scp -q "$HOST:/tmp/sample.out" "$OUT_DIR/${HOST}_${DEMO}_${RES}.sample" || {
+  scp -q $SSH_OPTS "$HOST:/tmp/sample.out" "$OUT_DIR/${HOST}_${DEMO}_${RES}.sample" || {
     echo "[profile-pass] FAIL: sample.out missing on $HOST"
     continue
   }
-  scp -q "$HOST:/Applications/QuakeSpasm/qconsole.log" "$OUT_DIR/${HOST}_${DEMO}_${RES}.qconsole" || true
+  scp -q $SSH_OPTS "$HOST:/Applications/QuakeSpasm/qconsole.log" "$OUT_DIR/${HOST}_${DEMO}_${RES}.qconsole" || true
 
   # Sample's output format: a header, then for each thread a tree of
   # call-stacks with sample counts. The "Total number in stack" line

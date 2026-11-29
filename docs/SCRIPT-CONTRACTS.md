@@ -33,7 +33,7 @@ bench Macs. `deploy.sh` **always ships the fat binary**; `build.sh` exists as
 
 ## Host-side reboot recovery
 
-A fullscreen hard-kill on the G3 leaves Panther's display LUT corrupt (black screen, mouse moves, ssh alive) and Finder may be wedged. After `qsreboot-setup.sh` once per machine, `ssh <host> '~/bin/qsreboot.sh'` reboots at kernel level. Do not power-cycle before it has failed. Tier details: `docs/legacy-mac-hardware.md`, ADR 0007.
+A fullscreen hard-kill on the G3 leaves Panther's display LUT corrupt (black screen, mouse moves, ssh alive) and Finder may be wedged. Where the host already has the NOPASSWD sudoers entry, `ssh <host> 'sudo /sbin/reboot -q'` reboots at kernel level (Leopard's sudo has no `-n`). Do not power-cycle before it has failed. Details: `docs/legacy-mac-hardware.md`, ADR 0007.
 
 ## Shell traps
 

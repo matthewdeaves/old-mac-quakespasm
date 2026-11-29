@@ -119,14 +119,14 @@ Read the **"(N-bit z-buffer)"** field in the Video mode log line, not the `xNN`:
   up and `sudo /sbin/reboot` recovers. Iterate windowed, or native-same-mode,
   only.
 - **Leopard's `sudo` has no `-n` flag** (`sudo: illegal option -n`), so
-  `qsreboot.sh`'s Tier-1 `sudo -n /sbin/reboot` silently fails on 10.5. Use
+  `sudo -n /sbin/reboot` silently fails on 10.5. Use
   plain `sudo /sbin/reboot`; the NOPASSWD entry still works.
 - **Never hard-KILL the engine in fullscreen** on the G3 or the G5. A hard KILL
   wedges the Rage 128 and hangs the R300. Send SIGTERM, allow a grace period,
   then `killall -KILL quakespasm`. `pkill` does not exist on Tiger or Panther.
-  Recovery is `ssh <host> '~/bin/qsreboot.sh'`, which issues a kernel-level
+  Recovery is `ssh <host> 'sudo /sbin/reboot -q'`, a kernel-level
   reboot through a wedged Finder or a corrupt Rage 128 LUT; power-cycle only
-  after `qsreboot.sh` has been verified failed.
+  after it has been verified failed.
 - The first GL-2.0-class GPU in an old-Mac fleet exercises code paths nothing
   else did. **A GPU that advertises GL2 on an old Mac driver is a trap.**
 - Anything that adds a boot `vid_restart` on a PowerPC machine needs

@@ -2,23 +2,15 @@
 # Run the bench matrix (demo x res x runs) on the bench machines concurrently:
 # wall time is the slowest leg, not the sum.
 #
-# usage: scripts/parallel-bench.sh [--reset] [--quick] [--no-<machine> ...] [<machine> ...]
-#   default:    runs every machine and appends to rolling benchmarks/results.csv.
-#               History grows across phases — that's how we see improvement.
+# usage: scripts/parallel-bench.sh [--reset] [--quick] <alias> [<alias> ...]
+#   <alias>:    the bench hosts to run (scripts/shared.sh fleet-hosts.sh --cap bench).
+#               Name one alias per machine: a dual-boot Mac's second alias is a
+#               different OS on the same box, and the host lock refuses it while
+#               the other is booted.
 #   --reset:    starts fresh epoch — wipes results.csv + raw/ first, but backs
 #               up results.csv to results.csv.bak.<ts> if non-empty.
 #               Use only when starting a brand new optimization round.
-#   <machine>:  bench only the named machine(s); the rest are skipped.
 #   --quick:    demo1 only × both res × 3 runs.
-#   --no-yosemite     skip the G3 leg (rarely wanted — G3 is the playability floor)
-#   --yosemite-tiger  bench the G3 from its Tiger partition INSTEAD of Panther.
-#                     Both are the same Mac on the same IP with one OS booted, so
-#                     they are mutually exclusive: this flag implies --no-yosemite.
-#   --no-sawtooth     skip the Sawtooth G4 leg
-#   --no-quicksilver  skip the Quicksilver G4 leg
-#   --no-mini-g4      skip the Mac mini G4 leg
-#   --no-mini-intel   skip the Intel Mac mini leg (use if Lion is offline)
-#   --no-imac-2019    skip the 2019 iMac leg
 #
 # env overrides: DEMOS="demo1 demo2 demo3"  RESES="1024x768 640x480"  RUNS=3
 # (--quick sets DEMOS=demo1 unless DEMOS is given).
@@ -39,42 +31,20 @@
 #   - SSH connections to the hosts are independent.
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
 RESET=0
-declare -A SKIP
-SKIP[yosemite]=0
-# Opt-in only: same physical Mac as yosemite, so it can never run alongside it.
-SKIP[yosemite-tiger]=1
-SKIP[sawtooth]=0
-SKIP[quicksilver]=0
-SKIP[mini-g4]=0
-SKIP[mini-intel]=0
-SKIP[imac-2019]=0
-SKIP[imac-g5]=0
 QUICK=0
-ONLY=()
+ACTIVE_LEGS=()
 for arg in "$@"; do
   case "$arg" in
     --reset)            RESET=1 ;;
     --quick)            QUICK=1 ;;
-    --no-yosemite)      SKIP[yosemite]=1 ;;
-    --yosemite-tiger)   SKIP[yosemite-tiger]=0; SKIP[yosemite]=1 ;;
-    --no-yosemite-tiger) SKIP[yosemite-tiger]=1 ;;
-    --no-sawtooth)      SKIP[sawtooth]=1 ;;
-    --no-quicksilver)   SKIP[quicksilver]=1 ;;
-    --no-mini-g4)       SKIP[mini-g4]=1 ;;
-    --no-mini-intel)    SKIP[mini-intel]=1 ;;
-    --no-imac-2019)     SKIP[imac-2019]=1 ;;
-    --no-imac-g5)       SKIP[imac-g5]=1 ;;
     -h|--help)          sed -n '2,25p' "$0"; exit 0 ;;
-    yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019|imac-g5) ONLY+=("$arg") ;;
-    *) echo "unknown arg: $arg" >&2; exit 2 ;;
+    -*) echo "unknown arg: $arg" >&2; exit 2 ;;
+    *) ACTIVE_LEGS+=("$arg") ;;
   esac
 done
-if [ "${#ONLY[@]}" -gt 0 ]; then
-  for m in "${!SKIP[@]}"; do SKIP[$m]=1; done
-  for m in "${ONLY[@]}"; do SKIP[$m]=0; done
-fi
 if [ "$QUICK" -eq 1 ]; then DEMOS="${DEMOS:-demo1}"; else DEMOS="${DEMOS:-demo1 demo2 demo3}"; fi
 RESES="${RESES:-1024x768 640x480}"
 RUNS="${RUNS:-3}"
@@ -107,24 +77,8 @@ else
   echo "[parallel-bench] appending to rolling results.csv ($EXISTING_ROWS existing rows)"
 fi
 
-# Active legs — preserve fastest → slowest order so the wall-time tail
-# corresponds to the G3.
-ALL_LEGS=(imac-2019 mini-intel imac-g5 quicksilver mini-g4 sawtooth yosemite yosemite-tiger)
-ACTIVE_LEGS=()
-for LEG in "${ALL_LEGS[@]}"; do
-  [ "${SKIP[$LEG]}" -eq 0 ] && ACTIVE_LEGS+=("$LEG")
-done
-
-# yosemite and yosemite-tiger are two OS installs on ONE Mac at one IP. Running
-# both would have two legs fighting over the same box (and only one could
-# possibly be booted), so refuse rather than produce a half-bogus grid.
-if [ "${SKIP[yosemite]}" -eq 0 ] && [ "${SKIP[yosemite-tiger]}" -eq 0 ]; then
-  echo "[parallel-bench] yosemite and yosemite-tiger are the same machine — pick one" >&2
-  exit 2
-fi
-
 if [ "${#ACTIVE_LEGS[@]}" -eq 0 ]; then
-  echo "[parallel-bench] all legs skipped — nothing to do" >&2
+  echo "[parallel-bench] name the hosts to bench (scripts/shared.sh fleet-hosts.sh --cap bench)" >&2
   exit 2
 fi
 
@@ -153,10 +107,10 @@ _PICK="$REPO_ROOT/scripts/shared.sh"
 for LEG in "${ACTIVE_LEGS[@]}"; do
   if [ "${RETRO_BENCH_LOCK:-}" != "$LEG" ] && [ "${BENCH_NO_LOCK:-0}" != 1 ] && [ -x "$_PICK" ]; then
     "$_PICK" pick-bench-host.sh --run "$LEG" "preflight" -- \
-      ssh -o ConnectTimeout=5 "$LEG" 'if killall -TERM quakespasm 2>/dev/null; then sleep 2; fi
+      ssh $SSH_OPTS "$LEG" 'if killall -TERM quakespasm 2>/dev/null; then sleep 2; fi
         killall -KILL quakespasm 2>/dev/null || true' &
   else
-    ssh -o ConnectTimeout=5 "$LEG" 'if killall -TERM quakespasm 2>/dev/null; then sleep 2; fi
+    ssh $SSH_OPTS "$LEG" 'if killall -TERM quakespasm 2>/dev/null; then sleep 2; fi
       killall -KILL quakespasm 2>/dev/null || true' &
   fi
 done
@@ -198,11 +152,9 @@ for LEG in "${ACTIVE_LEGS[@]}"; do
 done
 
 EXIT_LINE="[parallel-bench]"
-for LEG in "${ALL_LEGS[@]}"; do
+for LEG in "${ACTIVE_LEGS[@]}"; do
   if [[ -n "${LEG_PID[$LEG]:-}" ]]; then
     EXIT_LINE+=" $LEG=${LEG_RC[$LEG]}"
-  else
-    EXIT_LINE+=" $LEG=skipped"
   fi
 done
 echo "$EXIT_LINE"
