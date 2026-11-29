@@ -28,7 +28,9 @@ EOT
 		*) echo "host-class: $h: unknown CPU '$proc' subtype '$sub'" >&2; return 1 ;;
 	esac
 	TIMEOUT="${BENCH_TIMEOUT:-$TIMEOUT}"
-	MACHINE_CFG=$(grep "\"$HOST_MODEL\"," "$root/Quake/host.c" | grep -o 'autoexec-[a-z0-9-]*' | head -1 | sed 's/^autoexec-//')
+	# awk, not a grep pipeline: no match must leave MACHINE_CFG empty, not fail
+	# the caller under pipefail (a model with no overlay, e.g. Macmini3,1).
+	MACHINE_CFG=$(awk -v m="\"$HOST_MODEL\"," 'index($0, m) && match($0, /autoexec-[a-z0-9-]+/) { print substr($0, RSTART + 9, RLENGTH - 9); exit }' "$root/Quake/host.c")
 	# host.c matches this model by GL renderer, not hw.model.
 	[ -n "$MACHINE_CFG" ] || [ "$HOST_MODEL" != Macmini3,1 ] || MACHINE_CFG=mini-sl
 }
