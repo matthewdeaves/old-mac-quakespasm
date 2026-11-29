@@ -49,7 +49,8 @@ BIN="$APP/Contents/MacOS/quakespasm"
 
 # Refuse a stale slice, same rule build-fat.sh enforces (ADR 0014): a binary
 # that doesn't match this tree produces a number attributed to the wrong code.
-. "$REPO_ROOT/scripts/source-stamp.sh"
+# shellcheck source=/dev/null
+. "$("$REPO_ROOT/scripts/shared.sh" --resolve source-stamp.sh)"
 . "$REPO_ROOT/scripts/source-stamp-excludes.sh"
 WANT="$(source_stamp_compute "$REPO_ROOT" "$SOURCE_STAMP_EXCLUDES")"
 GOT="$(source_stamp_read "$REPO_ROOT/build/stamps/arm64")"

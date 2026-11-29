@@ -29,7 +29,8 @@ TARGET="${1:?usage: $0 <g3|g4|g5|lion|i386> (arm64: scripts/build-arm64.sh)}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The one definition of what a build is built FROM. The rsync exclude list below
 # and the stamp written at the end both come from here, so they cannot drift.
-. "$REPO_ROOT/scripts/source-stamp.sh"
+# shellcheck source=/dev/null
+. "$("$REPO_ROOT/scripts/shared.sh" --resolve source-stamp.sh)"
 . "$REPO_ROOT/scripts/source-stamp-excludes.sh"
 
 # The cross-build host is an Intel Mac mini — there are now TWO interchangeable

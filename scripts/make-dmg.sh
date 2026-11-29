@@ -167,7 +167,8 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
       trap '"$REPO_ROOT/scripts/shared.sh" pick-bench-host.sh --release "$DMG_STAGE_HOST" >/dev/null 2>&1 || echo "[make-dmg] warn: release of $DMG_STAGE_HOST failed" >&2' EXIT
       echo "[make-dmg] staging + shipping on $DMG_STAGE_HOST instead of this workstation"
 
-      . "$REPO_ROOT/scripts/source-stamp.sh"
+      # shellcheck source=/dev/null
+      . "$("$REPO_ROOT/scripts/shared.sh" --resolve source-stamp.sh)"
       . "$REPO_ROOT/scripts/source-stamp-excludes.sh"
       # Same tree as build.sh's sync (#46): its own src/ subdir under
       # ~/oldmac/quakespasm, so --delete cannot reach deploy-dmg.sh's
