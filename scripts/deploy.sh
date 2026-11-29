@@ -27,6 +27,7 @@
 # below, and only copies.
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -130,7 +131,7 @@ if [ ! -f "$BIN" ]; then
 fi
 
 STAGE=$(mktemp -d -t qs-deploy.XXXXXX)
-trap "rm -rf '$STAGE'" EXIT
+trap 'rm -rf "$STAGE"' EXIT
 
 echo "[deploy] stage Quakespasm.app bundle"
 RESOURCES="$STAGE/Quakespasm.app/Contents/Resources"
@@ -261,7 +262,7 @@ BENCH_DIR="/Applications/QuakeSpasm"
 # folder, but only once the install's own id1/ holds pak0.pak, and only if it
 # has no saved games the install lacks. No attic copy: the user's rule
 # (2026-09-04) is that generated leftovers go. No-op after the first run.
-ssh "$HOST" "mkdir -p '$BENCH_DIR'
+ssh $SSH_OPTS "$HOST" "mkdir -p '$BENCH_DIR'
   if [ ! -e '$BENCH_DIR/id1' ]; then
     for src in /Applications/QuakeSpasm-Bench/id1 ~/Desktop/quake/id1; do
       if [ -d \"\$src\" ]; then
@@ -294,13 +295,13 @@ echo "[deploy] ship to $HOST:$BENCH_DIR/"
 # way for new symlink") -- exactly what happens upgrading a target that still
 # has an old cp -r-flattened SDL.framework (every target deployed before this
 # fix) to today's cp -a one. Best-effort: nothing to remove on a fresh target.
-ssh "$HOST" "rm -rf '$BENCH_DIR/Quakespasm.app'" 2>/dev/null || true
+ssh $SSH_OPTS "$HOST" "rm -rf '$BENCH_DIR/Quakespasm.app'" 2>/dev/null || true
 
 # Migration: pre-v1.4 builds shipped autoexec cfgs to id1/. Remove any
 # stragglers on the target so user-visible id1/ stays clean (engine
 # now loads from Resources/ via CFBundle). Best effort — failure on a
 # fresh target with no id1/ is fine.
-ssh "$HOST" "rm -f '$BENCH_DIR/id1/autoexec.cfg' \
+ssh $SSH_OPTS "$HOST" "rm -f '$BENCH_DIR/id1/autoexec.cfg' \
                    '$BENCH_DIR/id1/autoexec-ppc750.cfg' \
                    '$BENCH_DIR/id1/autoexec-ppc7400.cfg' \
                    '$BENCH_DIR/id1/autoexec-ppc970.cfg' \
@@ -319,7 +320,7 @@ ssh "$HOST" "rm -f '$BENCH_DIR/id1/autoexec.cfg' \
 # despite the local 2.6 MB version having a different mtime). On a
 # 12 MB bundle the checksum cost is negligible (seconds at most) and it
 # is the only way to guarantee the deployed bytes match the local repo.
-rsync -av --partial --checksum $RSYNC_EXTRA -e 'ssh -o ServerAliveInterval=15' \
+rsync -av --partial --checksum $RSYNC_EXTRA -e "ssh $SSH_OPTS" \
   "$STAGE/" "$HOST:$BENCH_DIR/" | tail -8
 
 # Shared primitive (issue #35), routed through the build-host#105 pin
@@ -339,7 +340,7 @@ CLQ_BUILDHOST_REPO="${OLDMAC_BUILDHOST_REPO:-$REPO_ROOT/../old-mac-build-host}"
 CLQ_RESOLVED="$(git -C "$CLQ_BUILDHOST_REPO" rev-parse --verify -q "${CLQ_PIN}^{commit}" 2>/dev/null || true)"
 CLQ_CACHED="${RETRO_SHARED_CACHE:-$HOME/.cache/retro-shared}/$CLQ_RESOLVED/clear-launch-quarantine.sh"
 if [ -n "$CLQ_RESOLVED" ] && [ -f "$CLQ_CACHED" ]; then
-  scp -pq "$CLQ_CACHED" "$HOST:.qs-clear-launch-quarantine.sh"
+  scp -pq $SSH_OPTS "$CLQ_CACHED" "$HOST:.qs-clear-launch-quarantine.sh"
 fi
 
 # Post-deploy verification: md5 the binary and the icon on the target
@@ -356,7 +357,7 @@ LOCAL_ICN_MD5=$(md5sum "$REPO_ROOT/MacOSX/QuakeSpasm.icns" | awk '{print $1}')
 # plain text below rather than reopened as a bash-interpolated double-quoted
 # string, which would also require re-escaping every remote-side $ in this
 # block — the exact mistake caught in review before this shipped.
-REMOTE_VERIFY=$(ssh "$HOST" '
+REMOTE_VERIFY=$(ssh $SSH_OPTS "$HOST" '
   if command -v md5 >/dev/null 2>&1; then
     BIN_MD5=$(md5 -q /Applications/QuakeSpasm/Quakespasm.app/Contents/MacOS/quakespasm 2>/dev/null)
     ICN_MD5=$(md5 -q /Applications/QuakeSpasm/Quakespasm.app/Contents/Resources/QuakeSpasm.icns 2>/dev/null)
@@ -375,7 +376,7 @@ if [ "$LOCAL_ICN_MD5" != "$REMOTE_ICN_MD5" ]; then
   echo "[deploy] WARN: icon md5 mismatch on $HOST (local $LOCAL_ICN_MD5 vs remote $REMOTE_ICN_MD5)"
 fi
 
-ssh "$HOST" 'chmod +x /Applications/QuakeSpasm/Quakespasm.app/Contents/MacOS/quakespasm 2>/dev/null
+ssh $SSH_OPTS "$HOST" 'chmod +x /Applications/QuakeSpasm/Quakespasm.app/Contents/MacOS/quakespasm 2>/dev/null
 
 # Round v4 §14.7: scrub any custom-icon overlay left from a previous
 # Get-Info-paste icon edit. The canonical icon now lives at

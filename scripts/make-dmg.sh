@@ -50,6 +50,7 @@
 # autoexec layer mean one disk image serves G3 Panther through Apple Silicon.
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -60,7 +61,7 @@ VERSION="${1:-$(git rev-parse --short HEAD)}"
 # mini-g4 doesn't break the default - all three write Panther-mountable images.
 if [ -z "${DMG_HOST:-}" ]; then
   for cand in mini-g4 quicksilver sawtooth; do
-    if ssh -o ConnectTimeout=6 -o BatchMode=yes "$cand" true 2>/dev/null; then DMG_HOST="$cand"; break; fi
+    if ssh $SSH_OPTS "$cand" true 2>/dev/null; then DMG_HOST="$cand"; break; fi
   done
   DMG_HOST="${DMG_HOST:-mini-g4}"
   echo "[make-dmg] DMG_HOST not set - using reachable Tiger host: $DMG_HOST"
@@ -163,7 +164,7 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
     export BENCH_LOCK_CLAIM="${BENCH_LOCK_CLAIM:-$$.$(date +%s).${RANDOM:-0}}"
     if STAGE_HOST_RESOLVED="$("$REPO_ROOT/scripts/shared.sh" pick-bench-host.sh --acquire "$DMG_STAGE_HOST" "make-dmg stage" 2>/dev/null)"; then
       DMG_STAGE_HOST="$STAGE_HOST_RESOLVED"
-      trap "$REPO_ROOT/scripts/shared.sh pick-bench-host.sh --release '$DMG_STAGE_HOST' >/dev/null 2>&1; true" EXIT
+      trap '"$REPO_ROOT/scripts/shared.sh" pick-bench-host.sh --release "$DMG_STAGE_HOST" >/dev/null 2>&1 || echo "[make-dmg] warn: release of $DMG_STAGE_HOST failed" >&2' EXIT
       echo "[make-dmg] staging + shipping on $DMG_STAGE_HOST instead of this workstation"
 
       . "$REPO_ROOT/scripts/source-stamp.sh"
@@ -173,10 +174,11 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
       # incoming/ + backups/ or anything else parked beside it.
       REMOTE_TREE="oldmac/quakespasm/src"
       echo "[make-dmg] sync sources this workstation -> $DMG_STAGE_HOST"
-      ssh "$DMG_STAGE_HOST" "mkdir -p $REMOTE_TREE"
+      ssh $SSH_OPTS "$DMG_STAGE_HOST" "mkdir -p $REMOTE_TREE"
+      read -r -a RSYNC_EXCL <<< "$(source_stamp_rsync_excludes "$SOURCE_STAMP_EXCLUDES")"
       rsync -av --partial --inplace --delete \
-        $(source_stamp_rsync_excludes "$SOURCE_STAMP_EXCLUDES") \
-        -e 'ssh -o ServerAliveInterval=15' \
+        "${RSYNC_EXCL[@]}" \
+        -e "ssh $SSH_OPTS" \
         "$REPO_ROOT/" "$DMG_STAGE_HOST:$REMOTE_TREE/" | tail -3
       # build/ is in the exclude list (same reason as build.sh's sync to the
       # Lion mini: an output dir that should not bounce through another host),
@@ -184,8 +186,8 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
       # still has to be sent explicitly - it is the one part of the ~190 MB
       # that is genuinely new every release, everything else (frameworks,
       # dylibs, cfgs, README) already lives in $DMG_STAGE_HOST's own checkout.
-      ssh "$DMG_STAGE_HOST" "mkdir -p $REMOTE_TREE/build"
-      scp -q "$BIN" "$DMG_STAGE_HOST:$REMOTE_TREE/build/quakespasm-fat"
+      ssh $SSH_OPTS "$DMG_STAGE_HOST" "mkdir -p $REMOTE_TREE/build"
+      scp -q $SSH_OPTS "$BIN" "$DMG_STAGE_HOST:$REMOTE_TREE/build/quakespasm-fat"
 
       # The remote leg's own clear-launch-quarantine.sh call (below, via
       # _QS_DMG_STAGED=1) has no old-mac-build-host checkout to resolve the
@@ -197,22 +199,22 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
       # unresolvable pin just skips the quarantine-clear step remotely too.
       CLQ_CACHED="$("$REPO_ROOT/scripts/shared.sh" --resolve clear-launch-quarantine.sh 2>/dev/null || true)"
       if [ -n "$CLQ_CACHED" ] && [ -f "$CLQ_CACHED" ]; then
-        scp -pq "$CLQ_CACHED" "$DMG_STAGE_HOST:.qs-clear-launch-quarantine.sh" || true
+        scp -pq $SSH_OPTS "$CLQ_CACHED" "$DMG_STAGE_HOST:.qs-clear-launch-quarantine.sh" || true
       fi
 
       mkdir -p "$REPO_ROOT/dist"
       echo "[make-dmg] running make-dmg.sh on $DMG_STAGE_HOST"
-      ssh "$DMG_STAGE_HOST" "cd $REMOTE_TREE && \
+      ssh $SSH_OPTS "$DMG_STAGE_HOST" "cd $REMOTE_TREE && \
         DMG_HOST='$DMG_HOST' RETRO_BENCH_LOCK='$DMG_HOST' \
         QS_PORT_VERSION='${QS_PORT_VERSION:-}' _QS_DMG_STAGED=1 \
         scripts/make-dmg.sh '$VERSION'"
 
       echo "[make-dmg] fetch finished .dmg back from $DMG_STAGE_HOST"
-      scp -q "$DMG_STAGE_HOST:$REMOTE_TREE/dist/QuakeSpasm-OldMac-$VERSION.dmg" "$OUT"
+      scp -q $SSH_OPTS "$DMG_STAGE_HOST:$REMOTE_TREE/dist/QuakeSpasm-OldMac-$VERSION.dmg" "$OUT"
       # Same paranoia as the local path's own final scp check below: confirm
       # THIS hop didn't corrupt it either, not just the workstation->DMG_HOST
       # one the remote leg already verified.
-      RMT_FETCH_MD5=$(ssh "$DMG_STAGE_HOST" "md5 '$REMOTE_TREE/dist/QuakeSpasm-OldMac-$VERSION.dmg' | awk '{print \$NF}'")
+      RMT_FETCH_MD5=$(ssh $SSH_OPTS "$DMG_STAGE_HOST" "md5 '$REMOTE_TREE/dist/QuakeSpasm-OldMac-$VERSION.dmg' | awk '{print \$NF}'")
       LCL_FETCH_MD5=$(md5sum "$OUT" | cut -d' ' -f1)
       [ "$RMT_FETCH_MD5" = "$LCL_FETCH_MD5" ] || {
         echo "[make-dmg] FATAL: scp from $DMG_STAGE_HOST corrupted $OUT ($RMT_FETCH_MD5 != $LCL_FETCH_MD5)" >&2
@@ -235,7 +237,7 @@ fi
 # folder-drag always brings the .app, the pak, id1/ and the fix script
 # along together; loose DMG-root siblings only travel if dragged separately.
 STAGE=$(mktemp -d -t qs-dmg.XXXXXX)
-trap "rm -rf '$STAGE'" EXIT
+trap 'rm -rf "$STAGE"' EXIT
 IMG="$STAGE/img"                       # becomes the .dmg root
 GAMEDIR="$IMG/Quakespasm"              # the one folder a player drags out
 APP="$GAMEDIR/Quakespasm.app"
@@ -581,10 +583,10 @@ attempt=0; verified=no
 while [ "$attempt" -lt 3 ]; do
   attempt=$((attempt + 1))
   echo "[make-dmg] attempt $attempt/3: ship staged image to $DMG_HOST and run hdiutil"
-  ssh "$DMG_HOST" "rm -rf '$REMOTE' && mkdir -p '$REMOTE'"
-  rsync -a $RSYNC_EXTRA -e 'ssh -o ServerAliveInterval=15' "$IMG/" "$DMG_HOST:$REMOTE/img/"
+  ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE' && mkdir -p '$REMOTE'"
+  rsync -a $RSYNC_EXTRA -e "ssh $SSH_OPTS" "$IMG/" "$DMG_HOST:$REMOTE/img/"
   # UDZO = zlib-compressed read-only image; widest compatibility incl. Panther.
-  ssh "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
+  ssh $SSH_OPTS "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
     hdiutil create -volname '$VOLNAME' -srcfolder '$REMOTE/img' \
       -ov -format UDZO '$REMOTE/out.dmg' && \
     hdiutil verify '$REMOTE/out.dmg' >/dev/null"
@@ -593,7 +595,7 @@ while [ "$attempt" -lt 3 ]; do
   # a private mountpoint (not /Volumes) to dodge BSD-grep parsing and any stale
   # same-name mount left by a previous run. Tolerant of detach races. md5 ...
   # | awk '{print $NF}' is portable across Panther/Tiger/Lion (md5 -q isn't).
-  DMG_SUMS=$(ssh "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF' || true
+  DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" bash -s "$REMOTE" <<'REMOTE_EOF' || true
 REM="$1"; MP="$REM/mnt"
 mkdir -p "$MP"
 hdiutil detach "$MP" >/dev/null 2>&1 || true
@@ -630,14 +632,14 @@ done
 echo "[make-dmg] verified: engine binary + codec dylibs + SDL inside the DMG match source byte-for-byte"
 
 # Fetch the container back and confirm scp didn't corrupt it in transit either.
-scp -q "$DMG_HOST:$REMOTE/out.dmg" "$OUT"
-RMT_DMG_MD5=$(ssh "$DMG_HOST" "md5 '$REMOTE/out.dmg' | awk '{print \$NF}'")
+scp -q $SSH_OPTS "$DMG_HOST:$REMOTE/out.dmg" "$OUT"
+RMT_DMG_MD5=$(ssh $SSH_OPTS "$DMG_HOST" "md5 '$REMOTE/out.dmg' | awk '{print \$NF}'")
 LCL_DMG_MD5=$(md5sum "$OUT" | cut -d' ' -f1)
 [ "$RMT_DMG_MD5" = "$LCL_DMG_MD5" ] || {
   echo "[make-dmg] FATAL: scp corrupted $OUT ($RMT_DMG_MD5 != $LCL_DMG_MD5)" >&2
   exit 1
 }
-ssh "$DMG_HOST" "rm -rf '$REMOTE'" 2>/dev/null || true
+ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" 2>/dev/null || true
 
 echo "[make-dmg] OK - $OUT (container md5 $LCL_DMG_MD5, contents verified vs source)"
 ls -lh "$OUT"

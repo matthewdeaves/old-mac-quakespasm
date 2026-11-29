@@ -29,6 +29,7 @@
 #   See feasibility doc §7 for the full enumeration.
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$REPO_ROOT/scripts/source-stamp.sh"
@@ -214,16 +215,16 @@ for a in $SLICES; do
   SLICE_NAMES="$SLICE_NAMES quakespasm-$a"
 done
 
-scp -q $SLICE_PATHS "$LION:/tmp/" >/dev/null
+scp -q $SSH_OPTS $SLICE_PATHS "$LION:/tmp/" >/dev/null
 # Lion's lipo can WRITE a correct fat containing arm64 even though its otool
 # and install_name_tool refuse the file and it cannot name the slice (it
 # prints a numeric `cputype (16777228)` instead). Writing is all that is
 # needed here; the naming check below runs on this box, whose lipo is current.
-ssh "$LION" "cd /tmp && \
+ssh $SSH_OPTS "$LION" "cd /tmp && \
   lipo -create$SLICE_NAMES -output quakespasm-fat && \
   lipo -info quakespasm-fat"
-scp -q "$LION:/tmp/quakespasm-fat" build/quakespasm-fat
-ssh "$LION" "rm -f /tmp/quakespasm-fat$(for a in $SLICES; do printf ' /tmp/quakespasm-%s' "$a"; done)" 2>/dev/null || true
+scp -q $SSH_OPTS "$LION:/tmp/quakespasm-fat" build/quakespasm-fat
+ssh $SSH_OPTS "$LION" "rm -f /tmp/quakespasm-fat$(for a in $SLICES; do printf ' /tmp/quakespasm-%s' "$a"; done)" 2>/dev/null || true
 
 # Verify the fuse HERE, not on Lion: Lion's lipo cannot name an arm64 slice,
 # and this box's lipo (Xcode/CLT 27) cannot name a PowerPC one, so read the
