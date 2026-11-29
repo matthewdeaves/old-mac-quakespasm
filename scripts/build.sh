@@ -23,6 +23,7 @@
 #         BUILD_HOSTS / BUILD_LOCK_WAIT — see scripts/pick-build-host.sh
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
 TARGET="${1:?usage: $0 <g3|g4|g5|lion|i386> (arm64: scripts/build-arm64.sh)}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -397,14 +398,15 @@ echo "[build] sync sources orchestrator → $LION"
 # exclude prereqs/ (5 GB of installer DMGs; only used locally for setup)
 # and benchmarks/raw/ + build/ (output dirs that shouldn't bounce through Lion)
 # rsync creates only the last path component, so make ~/oldmac first.
-ssh "$LION" "mkdir -p $REMOTE_TREE"
+ssh $SSH_OPTS "$LION" "mkdir -p $REMOTE_TREE"
+read -r -a RSYNC_EXCL <<< "$(source_stamp_rsync_excludes "$SOURCE_STAMP_EXCLUDES")"
 rsync -av --partial --inplace --delete \
-  $(source_stamp_rsync_excludes "$SOURCE_STAMP_EXCLUDES") \
-  -e 'ssh -o ServerAliveInterval=15' \
+  "${RSYNC_EXCL[@]}" \
+  -e "ssh $SSH_OPTS" \
   "$REPO_ROOT/" "$LION:$REMOTE_TREE/" | tail -3
 
 echo "[build] compile $TARGET on $LION (SDK=${SDK:-default}, vmin=$VMIN, arch=$MACH_TYPE)"
-ssh "$LION" "cd $REMOTE_TREE/Quake && \
+ssh $SSH_OPTS "$LION" "cd $REMOTE_TREE/Quake && \
   make -f Makefile.darwin clean >/dev/null 2>&1
   make -f Makefile.darwin MACH_TYPE=$MACH_TYPE -j2 \
     CC=$CC \
@@ -436,7 +438,7 @@ ssh "$LION" "cd $REMOTE_TREE/Quake && \
 
 mkdir -p "$REPO_ROOT/build"
 echo "[build] fetch → build/quakespasm-$TARGET"
-scp -q "$LION:$REMOTE_TREE/Quake/quakespasm-$TARGET" "$REPO_ROOT/build/quakespasm-$TARGET"
+scp -q $SSH_OPTS "$LION:$REMOTE_TREE/Quake/quakespasm-$TARGET" "$REPO_ROOT/build/quakespasm-$TARGET"
 file "$REPO_ROOT/build/quakespasm-$TARGET"
 
 # --- exact cpusubtype enforcement -------------------------------------------

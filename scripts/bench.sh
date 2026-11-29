@@ -59,6 +59,7 @@
 # /Applications/QuakeSpasm-Bench; deploy.sh seeds id1/ from either once).
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
 TARGET="${1:?usage: $0 <yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel> <demo> <WxH> [runs]}"
 
@@ -180,7 +181,7 @@ if [ -f "$REPO_ROOT/scripts/bundle/autoexec-$MACHINE_CFG.cfg" ]; then
 else
   echo "[bench] no per-machine autoexec-$MACHINE_CFG.cfg — using autoexec-$ARCH_CFG.cfg only" >&2
 fi
-scp -q "$TMP_AE" "$HOST:/Applications/QuakeSpasm/id1/autoexec.cfg" || \
+scp -q $SSH_OPTS "$TMP_AE" "$HOST:/Applications/QuakeSpasm/id1/autoexec.cfg" || \
   echo "[bench] WARN: failed to stage autoexec.cfg on $HOST — bench will run vanilla" >&2
 rm -f "$TMP_AE"
 
@@ -189,7 +190,7 @@ rm -f "$TMP_AE"
 # session's state, this run's archived-cvar writes are not it. If no
 # config.cfg exists yet (fresh deploy), record that too, so a config.cfg
 # this run creates gets removed rather than left behind as bench-only state.
-ssh -o ConnectTimeout=10 "$HOST" \
+ssh $SSH_OPTS "$HOST" \
   'if [ -f /Applications/QuakeSpasm/id1/config.cfg ]; then
      cp -f /Applications/QuakeSpasm/id1/config.cfg /Applications/QuakeSpasm/id1/config.cfg.qsbench-orig
    else
@@ -207,20 +208,22 @@ cleanup_autoexec () {
   # top of it — the Rage 128 / R300 wedge. Stopped through launch-game.sh
   # (TERM only, ADR 0009; build-host#147), by the pid it handed back.
   if [ -n "${GPID:-}" ]; then
-    "$_PICK" launch-game.sh --stop "$HOST" "$GPID" >/dev/null 2>&1 || true
+    "$_PICK" launch-game.sh --stop "$HOST" "$GPID" >/dev/null 2>&1 ||
+      echo "[bench] WARN: launch-game --stop failed on $HOST (pid $GPID): engine may still be running" >&2
     GPID=""
   fi
   #
   # config.cfg restore happens here too, same trap, so it fires whether the
   # script ends normally, gets Ctrl-C'd, or dies mid-run (issue #28).
-  ssh -o ConnectTimeout=10 "$HOST" 'rm -f /Applications/QuakeSpasm/id1/autoexec.cfg
+  ssh $SSH_OPTS "$HOST" 'rm -f /Applications/QuakeSpasm/id1/autoexec.cfg
     if [ -f /Applications/QuakeSpasm/id1/config.cfg.qsbench-orig ]; then
       mv -f /Applications/QuakeSpasm/id1/config.cfg.qsbench-orig /Applications/QuakeSpasm/id1/config.cfg
     elif [ -f /Applications/QuakeSpasm/id1/.qsbench-no-config ]; then
       rm -f /Applications/QuakeSpasm/id1/config.cfg
     fi
     rm -f /Applications/QuakeSpasm/id1/.qsbench-no-config
-    true' 2>/dev/null || true
+    true' ||
+    echo "[bench] WARN: cleanup of autoexec.cfg/config.cfg failed on $HOST: restore it by hand" >&2
 }
 trap cleanup_autoexec EXIT INT TERM
 
@@ -236,7 +239,7 @@ for i in $(seq 1 "$RUNS"); do
   # Poll with integer `sleep 1` (Panther's /bin/sleep is integer-only).
   # `cd` runs before the exec so [ -f qconsole.log ] sees the game dir, and the
   # engine is exec'd so the pid launch-game.sh returns is the engine itself.
-  ssh "$HOST" 'cd /Applications/QuakeSpasm && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }'
+  ssh $SSH_OPTS "$HOST" 'cd /Applications/QuakeSpasm && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }'
   LAUNCH_ERR="$(mktemp)"
   GPID="$("$_PICK" launch-game.sh "$HOST" quakespasm --max-secs $((TIMEOUT + 120)) -- \
     sh -c "cd /Applications/QuakeSpasm && exec ./Quakespasm.app/Contents/MacOS/quakespasm -nolauncher -basedir . -nosound -condebug -fullscreen -noarchautoexec +vid_width $W +vid_height $H +vid_vsync 0 ${EXTRA_CVARS:+$EXTRA_CVARS }+timedemo $DEMO" \
@@ -247,7 +250,7 @@ for i in $(seq 1 "$RUNS"); do
     exit 3
   fi
   rm -f "$LAUNCH_ERR"
-  ssh "$HOST" "cd /Applications/QuakeSpasm
+  ssh $SSH_OPTS "$HOST" "cd /Applications/QuakeSpasm
     j=0
     while [ \$j -lt $TIMEOUT ]; do
       if [ -f qconsole.log ] && grep -q 'frames.*seconds.*fps\\|Quake Error' qconsole.log 2>/dev/null; then break; fi
@@ -290,7 +293,7 @@ for i in $(seq 1 "$RUNS"); do
   # run 3, which was the decals-ON leg's run 3, because qconsole.log was
   # missing on the target that run.
   rm -f "$RAW_DIR/$LOG_NAME"
-  if scp -q "$HOST:/Applications/QuakeSpasm/qconsole.log" "$RAW_DIR/$LOG_NAME" 2>/dev/null; then
+  if scp -q $SSH_OPTS "$HOST:/Applications/QuakeSpasm/qconsole.log" "$RAW_DIR/$LOG_NAME" 2>/dev/null; then
     FPS_VAL=$(grep -E 'frames.*seconds.*fps' "$RAW_DIR/$LOG_NAME" 2>/dev/null | tail -1 | awk '{print $5}' || true)
     MODE_VAL=$(grep -E 'Video mode [0-9]+x[0-9]+' "$RAW_DIR/$LOG_NAME" 2>/dev/null | tail -1 | sed -E 's/.*Video mode ([0-9]+x[0-9]+).*/\1/' || true)
     [ -n "$MODE_VAL" ] && RENDERED_RES="$MODE_VAL"
