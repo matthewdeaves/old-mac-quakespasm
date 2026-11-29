@@ -91,7 +91,7 @@ GPU, not by CPU.
 - `deploy.sh` ships a byte-for-byte identical bundle to every machine.
 - **`deploy.sh` does not seed `config.cfg`.** A cvar the engine saved during a
   test run persists on the target and silently changes the next launch, this
-  happened with `vid_bpp 32` on mini-g4 after a wedged session. Reset
+  happened with `vid_bpp 32` on G4 mini after a wedged session. Reset
   `config.cfg` explicitly when reverting a config change.
 - A cvar added to an autoexec is `CVAR_ARCHIVE` state that compounds across
   rounds, so **the cvar set in effect is part of every benchmark** (ADR 0009).

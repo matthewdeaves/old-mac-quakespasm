@@ -11,15 +11,14 @@ stage_app() {
 	local app="$1" bin="$2" ver="$3" root cfg got
 	root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-	cp "$root/scripts/bundle/Info.plist" "$app/Contents/Info.plist"
-	# Stamp the port release version: the static plist carries upstream's 0.97.0.
-	"${PLISTBUDDY:-/usr/libexec/PlistBuddy}" \
-		-c "Set :CFBundleShortVersionString 0.97.0-oldmac-$ver" \
-		-c "Add :CFBundleVersion string $ver" "$app/Contents/Info.plist" >/dev/null 2>&1 ||
-	"${PLISTBUDDY:-/usr/libexec/PlistBuddy}" \
-		-c "Set :CFBundleShortVersionString 0.97.0-oldmac-$ver" \
-		-c "Set :CFBundleVersion $ver" "$app/Contents/Info.plist" >/dev/null
-	got=$("${PLISTBUDDY:-/usr/libexec/PlistBuddy}" -c 'Print :CFBundleVersion' "$app/Contents/Info.plist" 2>/dev/null || echo '')
+	# Stamp the port release version: the static plist carries upstream's 0.97.0
+	# and no CFBundleVersion. awk, not PlistBuddy, so this runs on Linux too.
+	awk -v v="$ver" '{ print }
+		/<key>CFBundleShortVersionString<\/key>/ { getline
+			print "    <string>0.97.0-oldmac-" v "</string>"
+			print "    <key>CFBundleVersion</key>"
+			print "    <string>" v "</string>" }' "$root/scripts/bundle/Info.plist" > "$app/Contents/Info.plist"
+	got=$(sed -n '/<key>CFBundleVersion<\/key>/{n;s,.*<string>\(.*\)</string>.*,\1,p;}' "$app/Contents/Info.plist")
 	[ "$got" = "$ver" ] || { echo "stage-app: CFBundleVersion is '$got', expected '$ver'" >&2; return 1; }
 	echo "stage-app: bundle version 0.97.0-oldmac-$ver"
 	cp "$root/MacOSX/QuakeSpasm.icns" "$app/Contents/Resources/"

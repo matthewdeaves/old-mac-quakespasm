@@ -48,30 +48,30 @@ are five sixths of the matrix.** Gate the regressor.
 ## Evidence: the split results this exists for
 
 - **`gl_aliasstate_cache`** (per-frame GL state cache in `R_DrawAliasModel`).
-  Same-session A/B: sawtooth **+31.5%**, quicksilver **+38.1%**, mini-g4
-  **+44.9%**, mini-intel **+21.2%**, imac-2019 **+16.0%**, yosemite **−4.1%**.
+  Same-session A/B: sawtooth **+31.5%**, quicksilver **+38.1%**, G4 mini
+  **+44.9%**, Lion mini **+21.2%**, 2019 iMac **+16.0%**, yosemite **−4.1%**.
   The G3 regression is what drives the compile-time exclusion.
 - **`gl_clear 0`** (skip the per-frame backbuffer clear; Quake's world and sky
   cover 100% of the screen, so it is a redundant fillrate-bound write). demo3
-  1024: yosemite **+4.7%**, mini-intel **+3.5%**, quicksilver **+7.1%**, mini-g4
+  1024: yosemite **+4.7%**, Lion mini **+3.5%**, quicksilver **+7.1%**, G4 mini
   **+9.3%**, but sawtooth **−2.1%**, a GeForce2 MX driver quirk where the
   no-clear path is slower than the explicit clear. Sawtooth alone stays at the
   engine default 1.
 - **Liquid alpha.** `r_lavaalpha` / `r_telealpha` / `r_slimealpha` 0.6 shipped
-  across yosemite plus three G4s plus mini-intel, then bisected on yosemite
+  across yosemite plus three G4s plus Lion mini, then bisected on yosemite
   demo3 1024 (e1m6, lava-heavy): `r_lavaalpha 0.6` **alone** drops 19.65 → 14.40
   fps, **−26%**, below the 20 fps floor. Tele and slime alpha together also
   regressed. Dropped on the G3 only; `r_wateralpha 0.6` kept there because
   see-through water is the most common transparent-liquid effect in normal play.
   The G4 trio, Lion and the iMac keep all four, a different fillrate envelope.
-- **`vid_bpp 32`**, gated to quicksilver and imac-2019. ADR 0007.
+- **`vid_bpp 32`**, gated to quicksilver and 2019 iMac. ADR 0007.
 - **Round v5 B5, the scalar dlight cast hoist** (integer-only math replacing
   per-texel `(int)(brightness_f * cred_f)`, 3 fmul + 3 fctiw; estimated ~62%
   fewer cycles in the inner loop on a G3). Quicksilver demo3 1024 **+2.3%**, 640
-  **+3.8%**; G3 neutral because it is GPU-bound; Lion neutral. mini-g4
+  **+3.8%**; G3 neutral because it is GPU-bound; Lion neutral. G4 mini
   reproducibly **−2.6%**. Both G4s are ppc7400-class running the same scalar
   fallback, so the divergence is microarchitectural, quicksilver is MPC7450,
-  mini-g4 is MPC7447A generation, with subtly different cache and
+  G4 mini is MPC7447A generation, with subtly different cache and
   integer/FP scheduling. Not separable without a hardware profiler.
 
 ## Consequences

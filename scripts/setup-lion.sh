@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-LION="${BUILD_HOST:-${LION:?set BUILD_HOST to a Lion build host (scripts/shared.sh fleet-hosts.sh --role build)}}"
+LION="${BUILD_HOST:?set BUILD_HOST to a Lion build host (scripts/shared.sh fleet-hosts.sh --role build)}"
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

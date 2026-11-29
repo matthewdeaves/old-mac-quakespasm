@@ -68,10 +68,10 @@ default) gives a 16-bit z-buffer and **0 stencil bits**, so `r_shadows`' stencil
 self-intersection mask never runs (`gl_rmain.c:1081`, `if (gl_stencilbits)`) and
 shadows render the doubled-alpha way; `vid_bpp 32` gives 24-bit depth and 8-bit
 stencil. Shipped 32 on **quicksilver** (Radeon 9000, verified stable over ~7
-launches, about 3% cost, holds the 60 fps floor) and **imac-2019** (Radeon Pro
+launches, about 3% cost, holds the 60 fps floor) and **2019 iMac** (Radeon Pro
 580X; a 2004-era driver wedge does not apply, but the machine was offline so it
-ships unverified). **Not** on mini-g4, and not on the fillrate-bound G3,
-sawtooth or mini-intel.
+ships unverified). **Not** on G4 mini, and not on the fillrate-bound G3,
+sawtooth or Lion mini.
 
 ## Evidence and root causes
 
@@ -101,7 +101,7 @@ ADR 0006 on one authoritative layer per boot resolution.
 `vid_restart` the machine config added on top of the one the ppc7400 baseline
 already does. Quicksilver (Radeon 9000) ran the identical path through ~7
 launches with a clean +stencil, 24-bit-depth result, so the binary and the
-config pattern are fine and this is 9200-driver-specific. On retest mini-g4 ran
+config pattern are fine and this is 9200-driver-specific. On retest G4 mini ran
 demo2 and demo1 fine at 24-bit z, and with `config.cfg` forced back to 16 its
 depth negotiation came back **inconsistent between launches** (demo1 run 1 =
 16-bit z, run 2 = 24-bit, same config). The wedge is intermittent, which is

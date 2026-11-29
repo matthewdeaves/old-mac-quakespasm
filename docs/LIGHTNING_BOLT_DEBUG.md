@@ -2,7 +2,7 @@
 
 **Symptom (original):** the thunderbolt beam (player lightning gun) rendered the
 main bolt too dark / black instead of bright light blue. Worse outdoors. Split
-across GPUs: G5 (R300) looked OK, mini-g4 (R200) and mini-intel (GMA 950) dark.
+across GPUs: G5 (R300) looked OK, G4 mini (R200) and Lion mini (GMA 950) dark.
 
 ## Root cause (proven from the asset, not theory)
 
@@ -63,8 +63,8 @@ removed.
 
 ## Verification
 
-Build: full 4-arch fat via `scripts/build-fat.sh`. Deployed to mini-intel,
-mini-g4, imac-g5; hardware-tested with the lightning gun in e1m1, indoors and
+Build: full 4-arch fat via `scripts/build-fat.sh`. Deployed to Lion mini,
+G4 mini, iMac G5; hardware-tested with the lightning gun in e1m1, indoors and
 outdoors, on all three.
 
 ## Decode tool

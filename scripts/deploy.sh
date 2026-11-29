@@ -11,8 +11,7 @@
 # Installs into /Applications/QuakeSpasm/, the folder scripts/deploy-dmg.sh
 # installs releases into (one game folder per Mac, #55): a dev deploy replaces the
 # installed .app in place, no rollback; re-run deploy-dmg.sh to go back to a
-# release. id1/ is seeded once from a retired -Bench folder or ~/Desktop/quake
-# (#47), copying only.
+# release. id1/ is the user's own game data and is never touched.
 
 set -euo pipefail
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
@@ -66,46 +65,12 @@ echo "[deploy] signed binary saved: build/quakespasm-fat-deployed (BENCH_ARTEFAC
 # profile-pass.sh and screenshot.sh all run from here.
 BENCH_DIR="/Applications/QuakeSpasm"
 
-# One-time migrations (#47, #55). If the install has no id1/ yet, seed it from
-# the retired /Applications/QuakeSpasm-Bench or the legacy ~/Desktop/quake,
-# copying (ditto) so the source is never modified. Then delete the -Bench
-# folder, but only once the install's own id1/ holds pak0.pak, and only if it
-# has no saved games the install lacks. No attic copy: the user's rule
-# (2026-09-04) is that generated leftovers go. No-op after the first run.
-ssh $SSH_OPTS "$HOST" "mkdir -p '$BENCH_DIR'
-  if [ ! -e '$BENCH_DIR/id1' ]; then
-    for src in /Applications/QuakeSpasm-Bench/id1 ~/Desktop/quake/id1; do
-      if [ -d \"\$src\" ]; then
-        ditto \"\$src\" '$BENCH_DIR/id1'
-        echo \"seeded $BENCH_DIR/id1 from \$src\"
-        break
-      fi
-    done
-  fi
-  if [ -d /Applications/QuakeSpasm-Bench ]; then
-    if ! ls '$BENCH_DIR/id1' 2>/dev/null | grep -qi '^pak0.pak\$'; then
-      echo 'keeping /Applications/QuakeSpasm-Bench: $BENCH_DIR/id1 has no pak0.pak yet'
-    else
-      extra=''
-      for sv in /Applications/QuakeSpasm-Bench/id1/*.sav; do
-        [ -f \"\$sv\" ] && [ ! -f '$BENCH_DIR/id1/'\"\$(basename \"\$sv\")\" ] && extra=\"\$extra \$(basename \"\$sv\")\"
-      done
-      if [ -n \"\$extra\" ]; then
-        echo \"keeping /Applications/QuakeSpasm-Bench: saves not in the install:\$extra\"
-      else
-        rm -rf /Applications/QuakeSpasm-Bench && echo 'removed retired /Applications/QuakeSpasm-Bench'
-      fi
-    fi
-  fi" 2>&1 | sed 's/^/[deploy] /' || true
+ssh $SSH_OPTS "$HOST" "mkdir -p '$BENCH_DIR'"
 
 echo "[deploy] ship to $HOST:$BENCH_DIR/"
 # Remove the old .app first: rsync cannot replace a real directory with a symlink
 # (an old flattened SDL.framework). Best-effort on a fresh target.
 ssh $SSH_OPTS "$HOST" "rm -rf '$BENCH_DIR/Quakespasm.app'" 2>/dev/null || true
-
-# Migration: pre-v1.4 builds shipped autoexec cfgs to id1/ (the engine now loads
-# them from Resources/ via CFBundle). Best effort: a fresh target has no id1/.
-ssh $SSH_OPTS "$HOST" "rm -f '$BENCH_DIR/id1/autoexec.cfg' '$BENCH_DIR'/id1/autoexec-*.cfg 2>/dev/null" || true
 
 # --checksum: rsync once skipped a real icon update on size+mtime.
 rsync -av --partial --checksum $RSYNC_EXTRA -e "ssh $SSH_OPTS" \
@@ -113,11 +78,9 @@ rsync -av --partial --checksum $RSYNC_EXTRA -e "ssh $SSH_OPTS" \
 
 # clear-launch-quarantine.sh comes from the shared pin; the remote has no
 # build-host checkout, so scp the cached copy for the remote block below to run
-# and delete. Best-effort: an unresolvable pin skips the quarantine clear.
-CLQ_CACHED="$("$REPO_ROOT/scripts/shared.sh" --resolve clear-launch-quarantine.sh 2>/dev/null || true)"
-if [ -n "$CLQ_CACHED" ] && [ -f "$CLQ_CACHED" ]; then
-  scp -pq $SSH_OPTS "$CLQ_CACHED" "$HOST:.qs-clear-launch-quarantine.sh"
-fi
+# and delete. Required: a deploy that cannot clear quarantine does not report OK.
+CLQ_CACHED="$("$REPO_ROOT/scripts/shared.sh" --resolve clear-launch-quarantine.sh)"
+scp -pq $SSH_OPTS "$CLQ_CACHED" "$HOST:.qs-clear-launch-quarantine.sh"
 
 # Post-deploy verification: md5 the binary and icon on the target against the
 # STAGED copies (signing rewrites the binary, so $BIN is not what was sent). A
@@ -155,9 +118,11 @@ fi
 
 # Quarantine clear + LaunchServices re-register (#35), copied by scp above: this
 # block runs on the target.
-if [ -x ~/.qs-clear-launch-quarantine.sh ]; then
-  ~/.qs-clear-launch-quarantine.sh "$APP" 2>&1 | sed "s/^/[deploy] /"
-  rm -f ~/.qs-clear-launch-quarantine.sh
+if [ ! -x ~/.qs-clear-launch-quarantine.sh ]; then
+  echo "[deploy] FAIL: quarantine script missing on $(hostname -s)" >&2
+  exit 1
 fi
+~/.qs-clear-launch-quarantine.sh "$APP" || { echo "[deploy] FAIL: quarantine clear failed" >&2; rm -f ~/.qs-clear-launch-quarantine.sh; exit 1; }
+rm -f ~/.qs-clear-launch-quarantine.sh
 
 echo "[deploy] OK on $(hostname -s)"'

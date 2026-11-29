@@ -222,7 +222,7 @@ stage_app "$APP" "$BIN" "$QS_PORT_VERSION"
 # Engine's own pak (menu/UI assets) ships in the gamedir root, beside id1/.
 cp    "$REPO_ROOT/Quake/quakespasm.pak" "$GAMEDIR/"
 
-# Launch-fix script (issue: imac-2019 DMG launch, 2026-09-02; folder-drag
+# Launch-fix script (issue: 2019 iMac DMG launch, 2026-09-02; folder-drag
 # rework same day). Self-contained -- see the script's own header for why it
 # does not depend on a sidecar copy of clear-launch-quarantine.sh. Lives
 # INSIDE $GAMEDIR, next to Quakespasm.app, so it travels with a single
@@ -330,13 +330,12 @@ EOF
 # mount the finished image and md5 the actual binaries inside it against the
 # source. Retry on mismatch; fail loud if it can't be made clean.
 REMOTE="/tmp/qs-dmg-$VERSION"
-# Panther (yosemite) ships rsync 2.5.x - needs --protocol=29, same as deploy.sh.
-# (The default DMG_HOST is now Tiger, which ships a modern-enough rsync, so this
-# only fires on a manual DMG_HOST=yosemite override.) NOTE: dropped --partial -
+# Panther ships rsync 2.5.x - needs --protocol=29, same as deploy.sh. (The default
+# DMG_HOST is Tiger, so this only fires on a manual Panther DMG_HOST.) NOTE: dropped --partial -
 # it can reuse a stale chunk from a previous interrupted run, defeating the
 # point of a clean re-ship on a verification-mismatch retry.
 RSYNC_EXTRA=""
-[ "$DMG_HOST" = "yosemite" ] && RSYNC_EXTRA="--protocol=29"
+case "$("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --os "$DMG_HOST" 2>/dev/null)" in 10.3*) RSYNC_EXTRA="--protocol=29" ;; esac
 
 # Every corruptible code artifact we ship inside the bundle, asserted end-to-end:
 # the 6-arch engine binary, the audio codec dylibs, the vendored arm64 SDL2
@@ -370,7 +369,7 @@ sign_app "$APP"
 # real published DMG downloaded via a browser measured
 # `com.apple.quarantine` on 2026-08-28, and an ad-hoc-signed (not
 # Developer-ID) app under quarantine gets killed by macOS's AppleSystemPolicy
-# a few seconds into an apparently-normal launch — confirmed on imac-2019
+# a few seconds into an apparently-normal launch — confirmed on 2019 iMac
 # (Sequoia) by log: "ASP: Security policy would not allow process", ~18s
 # after launch, no crash report. Clearing it here does not stop the
 # quarantine flag being set again on THIS Mac's own download of the DMG we

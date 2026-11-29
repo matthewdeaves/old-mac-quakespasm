@@ -63,7 +63,7 @@ Full text of the rules that `.claude/rules/legacy-mac-hardware.md` summarises: b
 
 - **Do not run `build.sh g3` and `g4` in parallel.** Both rsync to the same tree
   on the build host and `make -j2` in it; the `.o` race produces a wrongly
-  stamped binary that crashes Panther during AppKit NIB init. `build.sh` flocks;
+  stamped binary that crashes Panther during AppKit NIB init. `build.sh` claims the host, which serialises;
   if you bypass it, serialise. `parallel-bench.sh` is fine, it parallelises
   bench legs, not builds.
 - **Do not run `bench.sh` legs in parallel from one shell.** Local ssh-stack

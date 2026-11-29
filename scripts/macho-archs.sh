@@ -10,7 +10,7 @@
 # what the hard rule cares about (ADR 0002), and it is four bytes in the
 # header, so read those.
 #
-# Plain sh + od: runs on the workstation, imac-2019 and a Tiger host alike.
+# Plain sh + od: runs on the workstation, 2019 iMac and a Tiger host alike.
 # An unrecognised cputype/subtype prints as "cpu<type>/<subtype>", never as a
 # guess, so a check comparing names fails instead of passing on noise.
 #

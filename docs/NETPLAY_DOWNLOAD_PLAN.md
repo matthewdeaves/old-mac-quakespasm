@@ -221,7 +221,7 @@ Only if in-protocol UDP proves too slow in practice (see §8 packet-loss caveat)
 
 ## 6. Testing + bench
 
-- **Functional:** stand up a QSS (or our own Phase-2) server on `mini-intel`
+- **Functional:** stand up a QSS (or our own Phase-2) server on `Lion mini`
   hosting a small custom map absent from a client box; `connect` from each target
   and confirm auto-download → play. Verify `..`/absolute/`.cfg`/`.exe` names are
   refused (drive `COM_DownloadNameOkay` with hostile inputs).
@@ -255,7 +255,7 @@ served by ProQuake / Qrack / DarkPlaces / QSS / FTE-in-NQ-mode.
   DarkPlaces** (ProQuake/Qrack likely won't), **and (b)** it's hosting content
   you don't have locally. **Co-op servers running custom map packs are the ideal
   target**, they routinely host non-id1 maps, which is exactly the download path.
-- **Most reliable download test = self-host on `mini-intel`** (already in §6): run
+- **Most reliable download test = self-host on `Lion mini`** (already in §6): run
   our own Phase-2 server with a known custom map absent from the client box.
   Deterministic, repeatable, independent of third-party uptime. Do this first;
   use real servers as confirmation.

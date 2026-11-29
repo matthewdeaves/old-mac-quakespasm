@@ -25,7 +25,7 @@ its CPU subtype and `hw.model`, so no script keeps a per-machine table.
 | class     | CPUs                             | binary            | timedemo timeout |
 |-----------|----------------------------------|-------------------|------------------|
 | ppc750    | G3, Panther or Tiger             | `quakespasm-g3`   | 240 s            |
-| ppc7400   | G4 (Tiger)                       | `quakespasm-g4`   | 120 s            |
+| ppc7400   | G4 (Tiger)                       | `quakespasm-g4`   | 180 s            |
 | ppc970    | G5 (Panther to Leopard)          | `quakespasm-g5`   | 110 s            |
 | x86_64    | Core 2 Duo (Lion, Snow Leopard) to Apple Silicon-era Intel | `quakespasm-lion` | 60 s |
 
@@ -54,9 +54,8 @@ The two Intel machines share `build/quakespasm-lion`.
 ## Quick start
 
 ```bash
-# Build the fat binary (composes ppc750 + ppc7400 + ppc970 + x86_64
-# sub-builds on ONE claimed Lion host: held for the whole run so the slices
-# lipo together; build.sh g3/g4/g5/lion runs as sub-steps).
+# Build the fat binary (ppc750 + ppc7400 + ppc970 + x86_64 + i386 sub-builds on
+# ONE claimed Lion host, held for the whole run so the slices lipo together).
 scripts/build-fat.sh
 
 # Deploy (assemble Quakespasm.app + ship to /Applications/QuakeSpasm/ on the host).

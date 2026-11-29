@@ -83,7 +83,7 @@ W="${RES%x*}"
 H="${RES#*x}"
 
 # Reject a malformed resolution instead of silently benching nonsense. In the
-# Quake II port, `bench.sh mini-g4 demo1 1` (meaning "1 run" — runs is the FOURTH
+# Quake II port, `bench.sh <alias> demo1 1` (meaning "1 run" — runs is the FOURTH
 # arg) split to W=1 H=1, so the engine rendered a 1x1 pixel frame and reported
 # 108-128 fps. Nine such rows were recorded and then quoted in the docs and
 # machine configs as evidence for a config decision. A bench that measures the
@@ -281,7 +281,7 @@ else
 fi
 
 # rendered_res records the ACTUAL resolution the display initialized (issue #34).
-# On machines with vid_desktopfullscreen 1 (e.g. imac-g5, mini-intel2), SDL captures
+# On machines with vid_desktopfullscreen 1 (e.g. iMac G5, headless Lion mini), SDL captures
 # the desktop mode regardless of requested res, so res and rendered_res diverge.
 # extra_cvars and rendered_res are the trailing columns so historical rows remain
 # parseable by index.
