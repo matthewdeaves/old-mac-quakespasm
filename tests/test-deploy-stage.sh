@@ -9,6 +9,11 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 fail=0
 ok () { echo "ok   $1"; }
 bad () { echo "FAIL $1"; fail=1; }
+skipped=0
+skip () { echo "SKIP $1"; skipped=$((skipped + 1)); }
+# The pinned canonical macho-archs.sh needs the private build-host checkout; public CI has none,
+# so only the cells that need it skip.
+MACHO=$("$here/scripts/shared.sh" --resolve macho-archs.sh 2>/dev/null) || MACHO=
 
 bin="$tmp/bin"; mkdir -p "$bin"
 cat > "$bin/ssh" <<'FAKE'
@@ -95,17 +100,26 @@ run_deploy && bad "deploy accepted an icon md5 mismatch" || ok "deploy fails on 
 FAKE_NO_RESOLVE=1 run_deploy && bad "deploy continued without the quarantine script" || ok "deploy fails when the quarantine script cannot be resolved"
 
 # ---- ensure-subtype.sh: re-stamps a drifted PPC slice, leaves x86 alone ----
+if [ -z "$MACHO" ]; then
+	skip "ensure-subtype cells (pinned macho-archs.sh not resolvable; set OLDMAC_BUILDHOST_REPO)"
+else
 hdr () { printf '\376\355\372\316\000\000\000\022\000\000\000\%03o' "$1"; }
 hdr 0 > "$tmp/g4"
 sh_out=$(bash "$here/scripts/ensure-subtype.sh" "$tmp/g4" g4 2>&1) || bad "ensure-subtype g4: $sh_out"
-[ "$(sh "$here/scripts/macho-archs.sh" "$tmp/g4")" = ppc7400 ] && ok "ensure-subtype re-stamps ALL to ppc7400" || bad "g4 restamp"
-hdr 100 > "$tmp/g5"; bash "$here/scripts/ensure-subtype.sh" "$tmp/g5" g5 >/dev/null 2>&1 && [ "$(sh "$here/scripts/macho-archs.sh" "$tmp/g5")" = ppc970 ] && ok "ensure-subtype keeps a correct ppc970" || bad "g5 keep"
+[ "$(sh "$MACHO" "$tmp/g4")" = ppc7400 ] && ok "ensure-subtype re-stamps ALL to ppc7400" || bad "g4 restamp"
+hdr 100 > "$tmp/g5"; bash "$here/scripts/ensure-subtype.sh" "$tmp/g5" g5 >/dev/null 2>&1 && [ "$(sh "$MACHO" "$tmp/g5")" = ppc970 ] && ok "ensure-subtype keeps a correct ppc970" || bad "g5 keep"
 printf 'junk' > "$tmp/lion"; bash "$here/scripts/ensure-subtype.sh" "$tmp/lion" lion >/dev/null 2>&1 && ok "ensure-subtype ignores x86 targets" || bad "lion target"
 printf 'junk' > "$tmp/bad"; bash "$here/scripts/ensure-subtype.sh" "$tmp/bad" g3 >/dev/null 2>&1 && bad "ensure-subtype accepted a non-Mach-O" || ok "ensure-subtype fails on a non-Mach-O"
+fi
 
+if [ -z "$MACHO" ]; then
+	skip "build-fat cells (pinned macho-archs.sh not resolvable; set OLDMAC_BUILDHOST_REPO)"
+else
 # ---- build-fat.sh: stamp gate, missing slice, lipo readback ----
 f="$tmp/fat"; mkdir -p "$f/scripts" "$f/build"
-cp "$here/scripts/build-fat.sh" "$here/scripts/macho-archs.sh" "$here/scripts/source-stamp-excludes.sh" "$here/scripts/claim-build-host.sh" "$f/scripts/"
+cp "$here/scripts/build-fat.sh" "$here/scripts/source-stamp-excludes.sh" "$here/scripts/claim-build-host.sh" "$f/scripts/"
+# The sandbox has a fake shared.sh, so it gets the pinned canonical macho-archs.sh itself.
+cp "$MACHO" "$f/scripts/macho-archs.sh"
 cat > "$f/scripts/shared.sh" <<'FAKE'
 #!/bin/sh
 case "$1" in
@@ -148,6 +162,7 @@ FAKE_MISSING=i386 run_fat "$tmp/fat5" && bad "build-fat accepted a missing slice
 : > "$tmp/sshlog"
 FAKE_SSHLOG="$tmp/sshlog" run_fat "$tmp/fat4" && bad "build-fat accepted a fat that lost x86_64" || ok "build-fat fails when lipo loses a slice"
 grep -q "rm -rf '/tmp/qs-fat.TEST'" "$tmp/sshlog" && ok "build-fat removes the build host's lipo scratch dir after a failure" || bad "lipo scratch dir left behind: $(cat "$tmp/sshlog")"
+fi
 
 # ---- smoke-dmg.sh shim: runs shared smoke-dmg.sh with this port's conf ----
 sh="$tmp/shim/scripts"; mkdir -p "$sh"
@@ -156,4 +171,5 @@ printf '#!/bin/sh\necho "$DMG_PORT_CONF|$*"\n' > "$sh/shared.sh"; chmod +x "$sh/
 got=$(sh "$sh/smoke-dmg.sh" h demo1)
 [ "$got" = "|smoke-dmg.sh h demo1" ] && ok "smoke shim is a pure exec: forwards args, sets nothing" || bad "smoke shim: '$got'"
 
+[ "$skipped" -eq 0 ] || echo "skipped $skipped block(s) needing the pinned macho-archs.sh"
 exit "$fail"

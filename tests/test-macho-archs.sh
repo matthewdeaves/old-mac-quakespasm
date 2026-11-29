@@ -3,12 +3,13 @@
 # No hardware, no lipo: builds tiny headers with printf in a temp dir.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
+MACHO=$("$here/scripts/shared.sh" --resolve macho-archs.sh 2>/dev/null) || { echo "SKIP: pinned macho-archs.sh not resolvable (set OLDMAC_BUILDHOST_REPO)"; exit 0; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 fail=0
 
 check () {  # name expected file
-	got=$(sh "$here/scripts/macho-archs.sh" "$3" 2>/dev/null) || got="exit $?"
+	got=$(sh "$MACHO" "$3" 2>/dev/null) || got="exit $?"
 	if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: got '$got', want '$2'"; fail=1; fi
 }
 
