@@ -39,8 +39,8 @@ texture detail while keeping every shape and colour -- i.e. what an untextured
 world looks like. Measured 2026-08-23:
 
                         per-frame detail        run median
-    G4 mini  Radeon 9200   0.48 .. 3.98            1.56
-    yosemite Rage 128      0.47 .. 4.08            1.38
+    PowerMac10,1 Radeon 9200   0.48 .. 3.98            1.56
+    PowerMac1,1  Rage 128      0.47 .. 4.08            1.38
     flattened              0.19 .. 0.60            0.35
 
 Per frame the two OVERLAP: real bottoms out at 0.47 on the Rage 128 and

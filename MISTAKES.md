@@ -2,7 +2,7 @@
 
 Search by ticket or date; entries are newest first.
 Archive: `docs/archive/MISTAKES.md`.
-Older aliases: g3/g4/g4mini/lion mean yosemite/quicksilver/mini-g4/mini-intel; sawtooth joined later.
+Older aliases: g3/g4/g4mini/lion mean PowerMac1,1/PowerMac3,5/PowerMac10,1/Macmini2,1; PowerMac3,1 joined later.
 
 ## 2026-09-25 #64 batching download chunks per server tick wedged the download on real hardware
 Download throughput was bounded by `sys_ticrate` (one `svcdp_downloaddata` chunk per ~50ms tick), measured on Lion mini server + G4 mini client. Batching several chunks per tick died with `UDP_Write, sendto: Message too long` once a flush passed a few KB.
@@ -16,7 +16,7 @@ Cause: every target installs to `~/Desktop/quake/` (TCC-protected), and each ver
 Lesson: a genuinely alive, low-CPU process on a machine with a display may be a blocked GUI dialog; check before filing an engine hang. Not fixed (deploy path still targets Desktop).
 
 ## 2026-08-28 #37 #38 a modern tool's default silently assumes a modern Mac: check the output, not "it compiled"
-Three near-misses, none shipped. (1) g5 slice is `-mmacosx-version-min=10.5`, but dyld picks it on any G5 CPU, so it crashes on g5-panther/g5-tiger/quad-tiger (`___stderrp` missing) - expected, 3 for 3.
+Three near-misses, none shipped. (1) g5 slice is `-mmacosx-version-min=10.5`, but dyld picks it on any G5 CPU, so it crashes on G5/G5/Quad G5 (`___stderrp` missing) - expected, 3 for 3.
 (2) create-dmg (#38) makes a GPT image; PowerPC needs Apple Partition Map, so adopting it would have made DMGs unmountable on the oldest machines. Not wired in.
 (3) 2019 iMac as i386 build host (#37): default SDK is Sequoia's, not 10.4; fixed with explicit `-isysroot`, verified with `otool -l`/`lipo -detailed_info`; `lion`/x86_64 slice left on the Lion minis.
 Lesson: deployment-target flags paper over API surface, not partition schemes, ABI startup objects or SDK headers; verify `LC_VERSION_MIN_MACOSX` / packaging output whenever a step moves to newer hardware.
@@ -28,7 +28,7 @@ Fixed: client storage OFF on non-PowerPC (`-client-storage` forces), `glFinish` 
 Lesson: zero-copy is a lifetime contract; gate pointer-handoff paths to the platforms they were proven on, and give recovery tooling a forceful tier.
 
 ## 2026-08-23 #28 benching an archived cvar silently re-configures the machine
-An A/B pinned `+r_decals 0` on yosemite and G4 mini; `Host_WriteConfiguration` (`host.c:386`) archived it to `id1/config.cfg` on clean exit, leaving decals OFF for hours (no bundle cfg sets `r_decals`; 13 files set `r_shadows`). `-noarchautoexec` does not stop the write.
+An A/B pinned `+r_decals 0` on PowerMac1,1 and G4 mini; `Host_WriteConfiguration` (`host.c:386`) archived it to `id1/config.cfg` on clean exit, leaving decals OFF for hours (no bundle cfg sets `r_decals`; 13 files set `r_shadows`). `-noarchautoexec` does not stop the write.
 Lesson: a bench CONFIGURES the machine; after benching a `CVAR_ARCHIVE` cvar check `id1/config.cfg`. Make instrumentation-only cvars `CVAR_NONE` (as `r_decal_stats`).
 Tracked as #28.
 

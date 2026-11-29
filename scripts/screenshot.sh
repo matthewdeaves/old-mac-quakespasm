@@ -7,7 +7,7 @@
 # usage: scripts/screenshot.sh <alias> [--width WxH] [--no-fetch]
 #
 # pre:   /Applications/QuakeSpasm installed (scripts/deploy.sh or deploy-dmg.sh).
-#        Host must reach login (ssh works). qemu-tiger3d must already be up
+#        Host must reach login (ssh works). The QEMU VM (fleet role vm) must already be up
 #        (scripts/shared.sh qemu-vm.sh up).
 # post:  Per-host folder ~/oldmac/quakespasm/screens-<hostname>/ on the
 #        target machine contains spasm0000.png, spasm0001.png, … plus a
@@ -15,7 +15,7 @@
 #        Local copies land in benchmarks/screenshots/<hostname>/ unless
 #        --no-fetch is passed.
 #
-# qemu-tiger3d is a different mechanism, not just another host in that list:
+# The QEMU VM is a different mechanism, not just another host in that list:
 # the engine's own glReadPixels-based `screenshot` command comes back solid
 # black on QemuMac's emulated Radeon 9700 (qemu#7, reproduced independently
 # for quake2 in old-mac-quake2#97) even while the game visibly renders and
@@ -24,7 +24,7 @@
 # straight to a single host-side screendump instead (build-host#123's
 # `qemu-vm.sh screendump`, reading QEMU's own framebuffer over its HMP
 # monitor socket rather than asking the guest for one), lands one PNG in
-# benchmarks/screenshots/qemu-tiger3d/, and runs it through the same
+# benchmarks/screenshots/<vm alias>/, and runs it through the same
 # tests/frame-check.py as every other target. See old-mac-quakespasm#72's
 # evidence for the manual run this automates.
 #
@@ -90,12 +90,10 @@ done
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# qemu-tiger3d: host-side screendump, not the cfg-driven multi-shot capture
-# below. See the header comment for why. This branch exits before the
-# real-hardware TARGET validation, since qemu-tiger3d is not an ssh alias
-# in that list -- it IS an ssh alias (VM_HOST default in qemu-vm.sh), just
-# not one this script drives with the in-game screenshot command.
-if [ "$TARGET" = "qemu-tiger3d" ]; then
+# The VM: host-side screendump, not the cfg-driven multi-shot capture below
+# (see the header comment). Exits before the real-hardware TARGET validation.
+VM_ALIAS="$("$_PICK" fleet-hosts.sh --role vm 2>/dev/null | head -1 || true)"
+if [ -n "$VM_ALIAS" ] && [ "$TARGET" = "$VM_ALIAS" ]; then
   DEMO="${DEMO:-demo1}"
   case "$DEMO" in ''|*[!a-zA-Z0-9_]*) echo "invalid demo name" >&2; exit 2;; esac
   case "$WIDTH:$HEIGHT" in *[!0-9:]*|:*|*:) echo "invalid dimensions" >&2; exit 2;; esac
@@ -103,15 +101,15 @@ if [ "$TARGET" = "qemu-tiger3d" ]; then
   ST="$("$_PICK" qemu-vm.sh status 2>&1)" || true
   case "$ST" in
     stopped*)
-      echo "[screenshot] qemu-tiger3d is not up -- run: scripts/shared.sh qemu-vm.sh up" >&2
+      echo "[screenshot] the VM $TARGET is not up -- run: scripts/shared.sh qemu-vm.sh up" >&2
       exit 2 ;;
   esac
 
-  OUT_DIR="$REPO_ROOT/benchmarks/screenshots/qemu-tiger3d"
+  OUT_DIR="$REPO_ROOT/benchmarks/screenshots/$TARGET"
   mkdir -p "$OUT_DIR"
   OUT_PNG="$OUT_DIR/spasm-vm-$(date -u +%Y%m%dT%H%M%SZ).png"
 
-  echo "[screenshot] qemu-tiger3d: launching $DEMO at ${WIDTH}x${HEIGHT} (host-side screendump)"
+  echo "[screenshot] $TARGET: launching $DEMO at ${WIDTH}x${HEIGHT} (host-side screendump)"
 
   # Keep SSH alive until the engine exits: Tiger GUI startup needs its
   # bootstrap session. A cfg quits through the engine, never SIGKILL.

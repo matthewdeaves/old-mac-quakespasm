@@ -12,8 +12,8 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   `[ -n ]` test itself fail, and with nothing after it to absorb the
   failure the whole remote script — and therefore `deploy-dmg.sh` —
   exited 1 despite the install completing correctly. Caught live on
-  g5-panther's first-ever install (files present, id1 preserved, exit 1
-  anyway). Fix: `|| true` on that line. Re-ran on g5-panther, exit 0.
+  G5's first-ever install (files present, id1 preserved, exit 1
+  anyway). Fix: `|| true` on that line. Re-ran on G5, exit 0.
 
 - **2026-09-03 — `make-dmg.sh` staged and shipped every release over the
   slow workstation link.** The .app bundle always assembled on whatever host
@@ -22,14 +22,14 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   always rsynced to DMG_HOST over the workstation's own slow link out to the
   fleet, the same shape of transfer measured to hang mid-transfer on a
   bigger port (old-mac-build-host#64). Fix: `DMG_STAGE_HOST` now defaults to
-  imac-2019, which has a working Xcode/lipo too and sits on the same fleet
+  iMac19,1, which has a working Xcode/lipo too and sits on the same fleet
   LAN as every DMG_HOST candidate - staging and the bundle rsync become a
   LAN hop, only the fat binary and the finished compressed .dmg still cross
   the workstation link, each md5-checked. Needed a real fleet-SSH-trust gap
-  closed first (imac-2019 had no ssh config for mini-g4/quicksilver/
-  sawtooth) - old-mac-build-host fixed that live during this ticket.
-  Verified end-to-end twice, real DMG_HOST (mini-g4), content verified
-  byte-for-byte on both hops. Falls back to staging locally if imac-2019 is
+  closed first (iMac19,1 had no ssh config for PowerMac10,1/PowerMac3,5/
+  PowerMac3,1) - old-mac-build-host fixed that live during this ticket.
+  Verified end-to-end twice, real DMG_HOST (PowerMac10,1), content verified
+  byte-for-byte on both hops. Falls back to staging locally if iMac19,1 is
   busy/unreachable. #43.
 
 - **2026-09-03 — `Fix Launch Problems.command` silently no-op'd on macOS
@@ -46,7 +46,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   Gatekeeper in Lion 10.7.3; the real threshold for this specific bug is App
   Translocation, 10.12. Tested both branches directly (faked `sw_vers` for
   the old-OS exit, ran unmodified for the current-OS fix path). Shipped in
-  v1.15.12. Same session, imac-2019's standard smoke test hit the machine's
+  v1.15.12. Same session, iMac19,1's standard smoke test hit the machine's
   own known Desktop-folder TCC dialog (MISTAKES.md, 2026-08-31) -- confirmed
   the same already-documented cause via the engine's own log (one startup
   line then blocked, not a crash), not a new regression; needs one manual
@@ -75,7 +75,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   the window silently stayed at its small startup default. Reproduced 3x
   live on the workstation. Fix: `vid_desktopfullscreen 1`, same mechanism
   already used by every other per-machine cfg in the fleet
-  (`autoexec-imac-2019.cfg`, `autoexec-mini-intel.cfg`) -- arm64 was the one
+  (`autoexec-iMac19,1.cfg`, `autoexec-Macmini2,1.cfg`) -- arm64 was the one
   cfg that had never adopted it, because there was no real Apple Silicon
   hardware to test on until today. Explicit `vid_width`/`vid_height` are
   dropped: SDL2 overrides them to the desktop's actual resolution once this
@@ -99,7 +99,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   that one folder to wherever the player wants always brings the fix script
   along. Also inlined the quarantine-clear logic instead of depending on a
   hidden `.fix-support/clear-launch-quarantine.sh` sidecar: alephone hit
-  that exact failure live on imac-2019 the same day (Finder hides dotfiles,
+  that exact failure live on iMac19,1 the same day (Finder hides dotfiles,
   so a real drag of only the visible items left the hidden helper behind
   and the old script failed with "No such file or directory"). Updated
   `make-dmg.sh` (staging + VERIFY_FILES + README.txt),
@@ -117,15 +117,15 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   missing, prints exactly where to put it. Pure shell/text change, engine
   binary untouched.
 
-- **2026-09-02 — v1.15.8 formally deploy+smoke-tested on imac-2019 (standing
+- **2026-09-02 — v1.15.8 formally deploy+smoke-tested on iMac19,1 (standing
   rule: every release must be, before it counts as live).** `deploy-dmg.sh
-  imac-2019 v1.15.8` + `smoke-dmg.sh imac-2019 demo1`: PASS, 216.8 fps,
+  iMac19,1 v1.15.8` + `smoke-dmg.sh iMac19,1 demo1`: PASS, 216.8 fps,
   2560x1440, world rendered to completion. In addition to the ad-hoc
   Fix-and-Install.command verification done earlier the same day (see next
   entry) — this is the standard fleet tooling path, on the exact machine
   that broke.
 
-- **2026-09-02 — DMG launch failed on imac-2019: App Translocation, not a
+- **2026-09-02 — DMG launch failed on iMac19,1: App Translocation, not a
   crash.** User downloaded the release DMG via Safari, copied
   `Quakespasm.app` + `quakespasm.pak` + `id1/` to `~/Desktop/quake/` by hand,
   double-clicked, got "W_LoadWadFile: couldn't load gfx.wad, Basedir is:
@@ -143,16 +143,16 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   release on, that a user right-click-Opens once -- it installs to
   `~/Applications/Quakespasm` and clears quarantine for them. Wired into
   `make-dmg.sh`; README.md and the in-DMG README.txt both lead with it now.
-- **2026-08-28 — i386 slice moved to imac-2019 (user directive, speed).**
+- **2026-08-28 — i386 slice moved to iMac19,1 (user directive, speed).**
   Not a straight host swap: unlike the Lion minis (where "no isysroot"
   naturally resolves to a compatible OS since the compiler runs ON a
-  Lion-class machine), imac-2019's default clang SDK is Sequoia's, a dozen
+  Lion-class machine), iMac19,1's default clang SDK is Sequoia's, a dozen
   releases newer than the 10.4 deployment target. Pinned an explicit
   `-isysroot` at the `MacOSX10.4u.sdk` already staged there (for #37's PPC
-  work) when `LION=imac-2019`; unchanged (`SDK=""`) on the Lion minis.
+  work) when `LION=iMac19,1`; unchanged (`SDK=""`) on the Lion minis.
   Verified via `otool -l`/`lipo -detailed_info`: correct `i386` architecture,
   correct `LC_VERSION_MIN_MACOSX` 10.4, real quakespasm source (not a toy
-  test) built and linked clean. `build-fat.sh` claims imac-2019 for this one
+  test) built and linked clean. `build-fat.sh` claims iMac19,1 for this one
   sub-build, falls back to the main build host if it's unavailable. The
   sibling `lion`/x86_64 slice was deliberately NOT moved -- no portable SDK
   exists to pin it against elsewhere. `scripts/build.sh`, `scripts/build-fat.sh`,
@@ -163,7 +163,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   OS-reported name, not the ssh alias the orchestration host uses to reach
   it -- that mapping only exists in the orchestration host's own
   `~/.ssh/config` and isn't knowable from the target side. Printed a garbled
-  name on quad-tiger. Fixed: generic placeholder instead of a guess that can
+  name on Quad G5. Fixed: generic placeholder instead of a guess that can
   be wrong. `scripts/host-bin/qsreboot-setup.sh`.
 
 - **2026-08-28 — bench/smoke/profile scripts deleted qconsole.log as a "clean
@@ -173,7 +173,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   already truncates on its own next launch -- the `rm -f` bought nothing.
   Fixed: rotate to `qconsole.prev.log` instead of deleting, across
   `bench.sh`, `bench-arm64-local.sh`, `profile-pass.sh`,
-  `selfhost-download-test.sh`, `smoke-dmg.sh`. Verified live on mini-intel2.
+  `selfhost-download-test.sh`, `smoke-dmg.sh`. Verified live on second Lion mini.
 
 - **2026-08-28 — quarantined ad-hoc-signed launches killed by Gatekeeper ~18s
   in, no crash report (#35).** `AppleSystemPolicy` terminates an ad-hoc-signed
@@ -193,7 +193,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   slice hard-crashes regardless of quarantine) and switched `SDL.framework`'s
   copy from `cp -r` to `cp -a` (`-r` follows symlinks it meets while
   recursing, flattening the framework -- one of three stacked causes of
-  MISTAKES.md's 2026-08-23 mini-sl "damaged or incomplete" entry, left
+  MISTAKES.md's 2026-08-23 Macmini3,1 "damaged or incomplete" entry, left
   unfixed on the deploy.sh side until now). NOT fixed and not scriptable
   without paid notarization: a genuine third-party browser download still
   gets quarantined regardless of what packaging clears (Finder ties the flag
@@ -204,7 +204,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   `scripts/clear-launch-quarantine.sh`.
 
 - **2026-08-25 — `results.csv` recorded requested mode rather than rendered mode (#34).**
-  Machines with `vid_desktopfullscreen 1` (e.g. `imac-g5`, `mini-intel2`) capture
+  Machines with `vid_desktopfullscreen 1` (e.g. `iMac G5`, `second Lion mini`) capture
   the desktop mode (e.g. 1440x900, 1280x1024), ignoring requested `+vid_width` /
   `+vid_height`, so nominal 640x480 / 1024x768 cells actually rendered at desktop
   res. Fix: parse initialized mode from `qconsole.log`, record `rendered_res` in
@@ -227,7 +227,7 @@ first. Fuller accounts live in MISTAKES.md, the ADRs, or the issue named.
   in a GPU kernel fault blocks shutdown forever. Fix: `--force` tier =
   `/sbin/reboot -q`. `scripts/host-bin/qsreboot.sh`.
 
-- **2026-08-23 — Finder launch "damaged or incomplete" on mini-sl.** Three
+- **2026-08-23 — Finder launch "damaged or incomplete" on Macmini3,1.** Three
   stacked causes: stale `_CodeSignature` from an old signed install that
   `deploy.sh` neither creates nor removes; `SDL.framework` symlinks flattened
   to real files by `deploy.sh`'s `cp -r`; stale LaunchServices registration

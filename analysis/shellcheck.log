@@ -31,7 +31,7 @@ trap "rm -rf '$STAGE'" EXIT
 
 
 In scripts/install-host-tools.sh line 25:
-[ ${#HOSTS[@]} -eq 0 ] && HOSTS=(${HOSTS_ENV:-yosemite sawtooth quicksilver mini-g4 mini-intel})
+[ ${#HOSTS[@]} -eq 0 ] && HOSTS=(${HOSTS_ENV:-PowerMac1,1 PowerMac3,1 PowerMac3,5 PowerMac10,1 Macmini2,1})
                                  ^-- SC2206 (warning): Quote to prevent word splitting/globbing, or split robustly with mapfile or read -a.
 
 

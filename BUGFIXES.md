@@ -10,13 +10,13 @@ Fix: /tmp/qs-dmg-<version> on DMG_HOST and the build-fat.sh slices in the build 
 ## 2026-09-13 #47 deploy-dmg.sh reported failure on every genuinely fresh install
 The upgrade-with-backup remote script ended with `[ -n "$BACKUP" ] && echo "rollback copy kept..."` as its last statement.
 Under `set -e` a fresh install (empty `$BACKUP`) makes that test fail, so the whole script exited 1 though the install was fine.
-Caught live on g5-panther's first install (files present, id1 preserved, exit 1 anyway).
-Fix: `|| true` on that line. Re-ran on g5-panther, exit 0.
+Caught live on G5's first install (files present, id1 preserved, exit 1 anyway).
+Fix: `|| true` on that line. Re-ran on G5, exit 0.
 
 ## 2026-09-03 #43 make-dmg.sh staged and shipped every release over the slow workstation link
 The .app bundle assembled on the workstation (only host with a modern `lipo`), then rsynced to DMG_HOST over its slow link (same shape that hung in old-mac-build-host#64).
 Fix: `DMG_STAGE_HOST` defaults to 2019 iMac (Xcode/lipo, same fleet LAN as every DMG_HOST); only the fat binary and finished .dmg cross the slow link, md5-checked. Falls back to local staging if 2019 iMac is busy.
-Needed fleet-SSH-trust closed first (2019 iMac had no ssh config for G4 mini/quicksilver/sawtooth); old-mac-build-host fixed that live.
+Needed fleet-SSH-trust closed first (2019 iMac had no ssh config for G4 mini/PowerMac3,5/PowerMac3,1); old-mac-build-host fixed that live.
 Verified end-to-end twice, DMG_HOST G4 mini, content byte-for-byte on both hops.
 
 ## 2026-09-03 Fix Launch Problems.command silently no-op'd on macOS that never had the bug
@@ -60,7 +60,7 @@ Verified via `otool -l`/`lipo -detailed_info`: `i386`, `LC_VERSION_MIN_MACOSX` 1
 `scripts/build.sh`, `scripts/build-fat.sh`, ADR 0005.
 
 ## 2026-08-28 qsreboot-setup.sh printed the wrong host name in its own "test this" suggestion
-`$(hostname -s)` is the target Mac's own name, not the orchestration host's ssh alias; it printed a garbled name on quad-tiger.
+`$(hostname -s)` is the target Mac's own name, not the orchestration host's ssh alias; it printed a garbled name on Quad G5.
 Fixed: generic placeholder instead of a guess. `scripts/host-bin/qsreboot-setup.sh`.
 
 ## 2026-08-28 bench/smoke/profile scripts deleted qconsole.log before every run (halflife ADR 0018)

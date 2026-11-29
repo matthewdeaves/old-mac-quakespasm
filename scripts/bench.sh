@@ -128,7 +128,7 @@ mkdir -p "$RAW_DIR"
 # autoexec to double-apply on top of CFBundle).
 TMP_AE=$(mktemp -t qsbenchae.XXXXXX)
 # The per-machine overlay is OPTIONAL. A machine that has no tuned config of
-# its own (quad-leopard is the first) benches on the per-arch baseline alone
+# its own (Quad G5 is the first) benches on the per-arch baseline alone
 # rather than failing the whole run on a missing file. Same spirit as the
 # COOLDOWN default above: adding a row to the table should be enough.
 cat "$REPO_ROOT/scripts/bundle/autoexec-$ARCH_CFG.cfg" > "$TMP_AE"
@@ -245,7 +245,7 @@ for i in $(seq 1 "$RUNS"); do
   # leg's log, or the previous run's -- and reported ITS fps as this run's.
   # That is not a missing number, it is a plausible number belonging to a
   # different configuration, written into results.csv without a warning.
-  # Measured 2026-08-22 on yosemite: a decals-OFF leg recorded 34.6 fps for
+  # Measured 2026-08-22 on PowerMac1,1: a decals-OFF leg recorded 34.6 fps for
   # run 3, which was the decals-ON leg's run 3, because qconsole.log was
   # missing on the target that run.
   rm -f "$RAW_DIR/$LOG_NAME"

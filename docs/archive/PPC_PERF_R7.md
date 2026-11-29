@@ -3,7 +3,7 @@
 **Generated:** 2026-05-09 (HEAD `9825b5f3`, post-watervis round v6).
 
 This round opens with a hot-file static-analysis pass to find untapped
-per-frame fps wins, **prioritised for G3 yosemite** (lowest-fps target,
+per-frame fps wins, **prioritised for G3 PowerMac1,1** (lowest-fps target,
 GPU-bound on R128). Mature wins from rounds v2–v6 (frsqrte, AltiVec
 lerp/sound/lightmap, Phase 3.x VAR, BGRA lightmaps, dlight/shadow
 distance gates, client-array sky/warp paths, no-clear, watervis NoVis)
@@ -36,13 +36,13 @@ actually spending its frame, before mining further static signals.
   `R_MarkSurfaces`, `Mod_BuildExpandedVis`, the AltiVec hot paths.
   Excluded by precedent: BGRA static-texture upload (Mistakes
   2026-05-08), Lion PGO (Mistakes 2026-05-09).
-- G3 reasoning: yosemite is GPU-bound on demo1/2/3 1024 (Rage 128 +
+- G3 reasoning: PowerMac1,1 is GPU-bound on demo1/2/3 1024 (Rage 128 +
   449 MHz 750). Per CLAUDE.md, look for **fillrate** and **GPU
   state-change** wins more than CPU wins. CPU wins help only when a
   CPU-bound frame can spill into fps headroom.
 - G4 / Lion are CPU-bound on demo1/2/3 1024 mostly; CPU wins matter
   there.
-- imac-2019 is excessively GPU-headroom'd (~2000 fps); ignore for
+- iMac19,1 is excessively GPU-headroom'd (~2000 fps); ignore for
   ranking.
 
 Estimates below use this scoring discipline: **a candidate's "G3
@@ -59,7 +59,7 @@ noise band.
 | # | Candidate | Files | G3 est | G4 est | Lion est | Risk | Cost | Toggleable |
 |---|-----------|-------|--------|--------|----------|------|------|------------|
 | 1 | **DrawGLPoly client-state hoist** (sky path) | `gl_sky.c`, `r_brush.c` | +0.5 to +2.0% | +0.0 to +1.0% | +0.5 to +1.5% | medium | ~30 lines | yes (`-nodgp-sky-hoist`) |
-| 2 | **DrawWaterPoly client-state hoist** (oldwater path) | `gl_warp.c`, `r_world.c` | +0.5 to +1.5% (oldwater hosts only) | +0.0 to +0.5% (sawtooth oldwater only) | +0.5 to +1.0% (mini-intel only) | medium | ~25 lines | yes (`-nodgp-water-hoist`) |
+| 2 | **DrawWaterPoly client-state hoist** (oldwater path) | `gl_warp.c`, `r_world.c` | +0.5 to +1.5% (oldwater hosts only) | +0.0 to +0.5% (PowerMac3,1 oldwater only) | +0.5 to +1.0% (Macmini2,1 only) | medium | ~25 lines | yes (`-nodgp-water-hoist`) |
 | 3 | **`Sky_DrawFaceQuad` state hoist** | `gl_sky.c` | +0 to +0.5% (skybox-loaded levels skip this) | similar | similar | low | ~15 lines | yes (`-nodgp-skyface-hoist`) |
 | 4 | **`-Wdouble-promotion` cleanup** in renderer hot files | `mathlib.h`, `gl_rlight.c`, `gl_sky.c`, `r_alias.c`, `r_part.c`, `view.c` | +0.0 to +1.5% (CPU-bound frames only) | +0.5 to +1.5% (AltiVec single-only mix penalty) | +0.0 to +0.5% | low | ~150–250 line edits across ~6 files | NO runtime toggle (build-time only; bisected at landing, same precedent as Phase 1 frsqrte) |
 | 5 | **`Sky_GetTexCoord` sqrt → frsqrte fuse** | `gl_sky.c:898–906` | +0 to +0.5% | similar | n/a (no PPC) | low | 5 lines | already #ifdef-gated by `__ppc__` |
@@ -167,12 +167,12 @@ for (s = t->texturechains[chain]; s; s = s->texturechain)
 `DrawWaterPoly` has the same enable/disable pair pattern as
 `DrawGLPoly`.
 
-**Hot path.** Affects three machines: yosemite (G3, classic warp by
-design, R128 has the bright-blue refraction bug at 1024), sawtooth
-(G4 fixed-function, `r_oldwater 1` set in autoexec), mini-intel
-(`r_oldwater 1` set in autoexec, though mini-intel actually defaults
-to engine value 0 per autoexec; needs verification). Quicksilver +
-mini-g4 use the GLSL shader water path and don't go through
+**Hot path.** Affects three machines: PowerMac1,1 (G3, classic warp by
+design, R128 has the bright-blue refraction bug at 1024), PowerMac3,1
+(G4 fixed-function, `r_oldwater 1` set in autoexec), Macmini2,1
+(`r_oldwater 1` set in autoexec, though Macmini2,1 actually defaults
+to engine value 0 per autoexec; needs verification). PowerMac3,5 +
+PowerMac10,1 use the GLSL shader water path and don't go through
 `DrawWaterPoly`.
 
 **Proposed change.** Hoist client-state setup outside the
@@ -460,12 +460,12 @@ after smoke-validation):
 
 | Machine    | r_emissive_lights | radius | max | rationale |
 |------------|-------------------|--------|-----|-----------|
-| yosemite   | `1` (opt-in via console only initially) | 0.5  | 4  | R128 GPU-bound; tight radius + low cap = ~5% cost |
-| sawtooth   | `1`               | 0.5  | 6   | GeForce2 MX fixed-function; same pattern as yosemite |
-| quicksilver| `1`               | 1.0  | 12  | Radeon 9000 has headroom |
-| mini-g4    | `1`               | 1.0  | 12  | Radeon 9200 same family |
-| mini-intel | `1`               | 0.75 | 8   | GMA 950 fillrate-modest |
-| imac-2019  | `1`               | 1.5  | 32  | Radeon Pro 580X, let it rip |
+| PowerMac1,1   | `1` (opt-in via console only initially) | 0.5  | 4  | R128 GPU-bound; tight radius + low cap = ~5% cost |
+| PowerMac3,1   | `1`               | 0.5  | 6   | GeForce2 MX fixed-function; same pattern as PowerMac1,1 |
+| PowerMac3,5| `1`               | 1.0  | 12  | Radeon 9000 has headroom |
+| PowerMac10,1    | `1`               | 1.0  | 12  | Radeon 9200 same family |
+| Macmini2,1 | `1`               | 0.75 | 8   | GMA 950 fillrate-modest |
+| iMac19,1  | `1`               | 1.5  | 32  | Radeon Pro 580X, let it rip |
 
 **G3 cost.** R128 has no fragment-shader dlight path, so each emissive
 light = a full extra blending pass over every surface its sphere
@@ -474,7 +474,7 @@ touches. This is the same cost profile that drove
 - Tight radius (0.5×) + cap 4 + distance-gating: probably -5% on
   demo3 1024 (currently 20.90 fps → ~19.9 fps). Right at the
   20-fps floor.
-- If demo3 drops below 20 fps after smoke, drop yosemite cap from
+- If demo3 drops below 20 fps after smoke, drop PowerMac1,1 cap from
   4 to 2 or set `r_emissive_lights 0` by default + console-toggleable.
 
 **G4+ cost.** Smaller relative impact; Radeon 9000/9200 absorb the
@@ -502,7 +502,7 @@ and `R_PushDlights`, ~20 lines of cvar registration in
   carefully crafted. Per-machine `r_emissive_lights_radius` lets
   users tune.
 - Interaction with `gl_flashblend 1`: that mode replaces dlight blend
-  passes with billboard sprites. On yosemite the comment says
+  passes with billboard sprites. On PowerMac1,1 the comment says
   flashblend crashed the R128 driver. Emissive lights should respect
   flashblend, when flashblend is on, emissive lights become
   billboards too. Free animation-cadence with billboard-render.
@@ -541,8 +541,8 @@ G3 and up. Implementation order locked in:
    every machine, not just one.
 
 2. **Candidate 2: DrawWaterPoly client-state hoist.** Same theory
-   as 1, narrower applicability (only oldwater hosts: yosemite,
-   sawtooth, mini-intel). Estimated G3 +0.5–1.5%. Worth landing
+   as 1, narrower applicability (only oldwater hosts: PowerMac1,1,
+   PowerMac3,1, Macmini2,1). Estimated G3 +0.5–1.5%. Worth landing
    right after 1, same code-shape, easy second commit.
 
 3. **Candidate 4: `-Wdouble-promotion` cleanup (4a + 4b only).**
@@ -572,12 +572,12 @@ granular options have implementation costs noted.
 
 | Machine | OS | gl_perfprint | sample | gprof (`-pg`) | Instruments | Notes |
 |---------|----|--------------|--------|---------------|-------------|-------|
-| **yosemite** (G3 Panther 10.3) | 10.3.9 | ✅ free | ❌ no `sample` | ✅ requires rebuild | ❌ | Only options: `gl_perfprint 2` for region timings; `-pg` build for flat-profile |
-| **sawtooth** (G4 Tiger 10.4) | 10.4.11 | ✅ free | ✅ `sample <pid>` 30s | ✅ rebuild | ⚠ Shark.app (CHUD) if installed | `sample` is the headless go-to |
-| **quicksilver** (G4 Tiger 10.4) | 10.4.11 | ✅ free | ✅ same | ✅ same | ⚠ same | Same as sawtooth |
-| **mini-g4** (G4 Tiger 10.4) | 10.4.11 | ✅ free | ✅ same | ✅ same | ⚠ same | Same as sawtooth |
-| **mini-intel** (Intel Lion 10.7) | 10.7.5 | ✅ free | ✅ `sample` | ✅ rebuild | ⚠ Time Profiler if Xcode installed | `sample`, function-level hot list is plenty |
-| **imac-2019** (Intel Sequoia 15.7) | 15.7.5 | ✅ free | ✅ `sample` | ✅ rebuild | ✅ `xctrace record --template "Time Profiler"` | Modern; `xctrace` is the cleanest |
+| **PowerMac1,1** (G3 Panther 10.3) | 10.3.9 | ✅ free | ❌ no `sample` | ✅ requires rebuild | ❌ | Only options: `gl_perfprint 2` for region timings; `-pg` build for flat-profile |
+| **PowerMac3,1** (G4 Tiger 10.4) | 10.4.11 | ✅ free | ✅ `sample <pid>` 30s | ✅ rebuild | ⚠ Shark.app (CHUD) if installed | `sample` is the headless go-to |
+| **PowerMac3,5** (G4 Tiger 10.4) | 10.4.11 | ✅ free | ✅ same | ✅ same | ⚠ same | Same as PowerMac3,1 |
+| **PowerMac10,1** (G4 Tiger 10.4) | 10.4.11 | ✅ free | ✅ same | ✅ same | ⚠ same | Same as PowerMac3,1 |
+| **Macmini2,1** (Intel Lion 10.7) | 10.7.5 | ✅ free | ✅ `sample` | ✅ rebuild | ⚠ Time Profiler if Xcode installed | `sample`, function-level hot list is plenty |
+| **iMac19,1** (Intel Sequoia 15.7) | 15.7.5 | ✅ free | ✅ `sample` | ✅ rebuild | ✅ `xctrace record --template "Time Profiler"` | Modern; `xctrace` is the cleanest |
 
 **Recommended plan if we go this route:**
 
@@ -595,7 +595,7 @@ granular options have implementation costs noted.
    `R_BuildLightMap`, `Sky_GetTexCoord`, etc. are actually where
    the hot frames spend time.
 
-3. **Yosemite (Panther): rebuild with `-pg` and run timedemo.**
+3. **PowerMac1,1 (Panther): rebuild with `-pg` and run timedemo.**
    `scripts/build.sh g3` would need a `--with-profile` flag added
    that tacks `-pg` onto CPUFLAGS and links `-lgmon`. Overhead
    is non-trivial (gprof instruments every call) so this perturbs
@@ -603,9 +603,9 @@ granular options have implementation costs noted.
    are still informative for relative hot-fn ranking. Probably a
    one-shot exercise rather than a routine.
 
-4. **Optional: imac-2019 `xctrace`.** Modern call-tree visualisation
+4. **Optional: iMac19,1 `xctrace`.** Modern call-tree visualisation
    for the Intel x86_64 path, including its driver-side OpenGL time.
-   imac-2019 isn't a perf target (~2000 fps headroom), but it can
+   iMac19,1 isn't a perf target (~2000 fps headroom), but it can
    show whether the Sequoia GL stack itself is doing anything weird.
 
 This profiling pass would be a **separate phase** before

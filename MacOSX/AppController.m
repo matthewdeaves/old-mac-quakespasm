@@ -345,7 +345,7 @@ static const qssection_t qs_sections[] = {
     // of where it was actually installed. gArgv[0] then points INTO that
     // container, so the chdir below lands there too, id1/ isn't beside it,
     // and the engine Sys_Errors out within seconds of an entirely ordinary
-    // double-click. Reproduced on imac-2019 (Sequoia): a Finder-duplicated,
+    // double-click. Reproduced on iMac19,1 (Sequoia): a Finder-duplicated,
     // quarantined copy of the app launched from
     // /private/var/folders/.../AppTranslocation/... and the process was gone
     // inside 3s; the identical copy with quarantine cleared launched and ran.

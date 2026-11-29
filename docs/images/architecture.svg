@@ -180,11 +180,11 @@
     <!-- 7 machine cards (5 PPC + 2 Intel) -->
     <!-- card width 176, pitch 182, 7 cards span 1268px -->
     <g transform="translate(-12, 24)">
-      <!-- yosemite -->
+      <!-- PowerMac1,1 -->
       <g transform="translate(0,0)">
         <rect x="0" y="0" width="176" height="262" rx="10" fill="#ffffff" stroke="#e0d8c0" stroke-width="1" filter="url(#card-shadow)"/>
         <rect x="0" y="0" width="176" height="6" rx="3" fill="#5fb1d8"/>
-        <text x="13" y="32" font-size="13.5" font-weight="700" fill="#1a1a1a">yosemite</text>
+        <text x="13" y="32" font-size="13.5" font-weight="700" fill="#1a1a1a">PowerMac1,1</text>
         <text x="13" y="49" font-size="10" fill="#888">PowerMac G3 B&amp;W · 1999</text>
         <g font-size="10" fill="#333">
           <text x="13" y="74">CPU: PPC 750 @ 449 MHz</text>
@@ -200,11 +200,11 @@
         <text x="13" y="238" font-size="10.5" fill="#1a1a1a" font-weight="700">floor: 20 fps</text>
         <text x="13" y="252" font-size="10" fill="#888" font-style="italic">GPU-bound</text>
       </g>
-      <!-- sawtooth -->
+      <!-- PowerMac3,1 -->
       <g transform="translate(182,0)">
         <rect x="0" y="0" width="176" height="262" rx="10" fill="#ffffff" stroke="#e0d8c0" stroke-width="1" filter="url(#card-shadow)"/>
         <rect x="0" y="0" width="176" height="6" rx="3" fill="#8b5cf6"/>
-        <text x="13" y="32" font-size="13.5" font-weight="700" fill="#1a1a1a">sawtooth</text>
+        <text x="13" y="32" font-size="13.5" font-weight="700" fill="#1a1a1a">PowerMac3,1</text>
         <text x="13" y="49" font-size="10" fill="#888">PowerMac G4 AGP · 1999</text>
         <g font-size="10" fill="#333">
           <text x="13" y="74">CPU: PPC 7400 @ 500 MHz</text>
@@ -220,11 +220,11 @@
         <text x="13" y="238" font-size="10.5" fill="#1a1a1a" font-weight="700">floor: 30 fps</text>
         <text x="13" y="252" font-size="10" fill="#888" font-style="italic">fillrate-bound</text>
       </g>
-      <!-- quicksilver -->
+      <!-- PowerMac3,5 -->
       <g transform="translate(364,0)">
         <rect x="0" y="0" width="176" height="262" rx="10" fill="#ffffff" stroke="#e0d8c0" stroke-width="1" filter="url(#card-shadow)"/>
         <rect x="0" y="0" width="176" height="6" rx="3" fill="#8b5cf6"/>
-        <text x="13" y="32" font-size="13.5" font-weight="700" fill="#1a1a1a">quicksilver</text>
+        <text x="13" y="32" font-size="13.5" font-weight="700" fill="#1a1a1a">PowerMac3,5</text>
         <text x="13" y="49" font-size="10" fill="#888">PowerMac G4 QS · 2001</text>
         <g font-size="10" fill="#333">
           <text x="13" y="74">CPU: PPC 7450 @ 733 MHz</text>

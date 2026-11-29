@@ -921,7 +921,7 @@ static void VID_Restart (void)
 	// the stale value and silently ignore a vid_fsaa change. With this line
 	// `vid_fsaa N` in a per-machine autoexec takes effect on the boot
 	// vid_restart, same as vid_bpp/vid_width already do. Inert where vid_fsaa
-	// is 0 (every target except imac-2019).
+	// is 0 (every target except iMac19,1).
 	fsaa = (int)vid_fsaa.value;
 
 //
@@ -1305,7 +1305,7 @@ static void GL_CheckExtensions (void)
 	//
 	// PPC-ONLY BY DEFAULT (issue #30). The no-copy contract is only safe
 	// when the driver consumes the pointer synchronously, which the PPC-era
-	// single-threaded GL drivers this was measured on do. On mini-sl
+	// single-threaded GL drivers this was measured on do. On Macmini3,1
 	// (GeForce 9400, Snow Leopard 10.6.8) the driver DMA-references
 	// lm->data asynchronously, and two engine patterns that are fine on
 	// PPC became memory corruption there, confirmed by kernel log:
@@ -1415,7 +1415,7 @@ static void GL_CheckExtensions (void)
 	// Default OFF: the pool lives in AGP/system RAM, not VRAM, and
 	// MISTAKES.md Phase 1.1c found client-array draws can lose to this
 	// ATI stack's small-poly glBegin fast path when data isn't VRAM-
-	// cached -- needs a same-session yosemite A/B before it could ever
+	// cached -- needs a same-session PowerMac1,1 A/B before it could ever
 	// become a default.
 	if (COM_CheckParm("-g3clbrush") && !gl_apple_var_able)
 	{
@@ -1569,7 +1569,7 @@ static void GL_CheckExtensions (void)
 
 	// EXT_texture_lod_bias / GL 1.4 LOD bias
 	//
-	// User-reported on G4 Quicksilver / Radeon 9000: distant brick walls
+	// User-reported on G4 PowerMac3,5 / Radeon 9000: distant brick walls
 	// + slipgate signs render with very soft mipmap LODs that sharpen
 	// only as the camera approaches. Lion / GMA 950 with the same
 	// trilinear+aniso settings doesn't show the issue, so it's a Radeon
@@ -1837,7 +1837,7 @@ static void GL_Init (void)
 	// Single-core G3s are no-op anyway (numcpus check fails first).
 	//
 	// PPC port -- GeForce 9400 (Macmini3,1, Snow Leopard) MT-GL crash gate.
-	// mini-sl's first-ever run SIGSEGV'd inside the multi-threaded GL
+	// Macmini3,1's first-ever run SIGSEGV'd inside the multi-threaded GL
 	// engine's own command-processing threads (GeForceGLDriver /
 	// gleCmdProcessorPTHREAD / glDrawElements_UnpackThread), not inside
 	// application code -- see benchmarks/crashlogs/mini-sl_2026-08-23-105451.crash.
@@ -2051,8 +2051,8 @@ static void VID_FSAA_f (cvar_t *var)
 	// cvar actually changing (e.g. vid_bpp already archived at its target
 	// value from a prior launch) -- VID_Restart's `if (... || !vid_changed)
 	// return;` guard (above) bailed before ever reaching the fsaa-global
-	// refresh a few lines up. Found on real hardware (quicksilver, #69):
-	// the imac-2019 vid_fsaa verification passed only because vid_bpp
+	// refresh a few lines up. Found on real hardware (PowerMac3,5, #69):
+	// the iMac19,1 vid_fsaa verification passed only because vid_bpp
 	// changed in the SAME launch and set vid_changed via its own callback,
 	// masking this. Mark it here too so vid_fsaa behaves like every other
 	// vid_* cvar.

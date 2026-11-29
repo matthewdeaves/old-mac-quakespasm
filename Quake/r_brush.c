@@ -89,13 +89,13 @@ static unsigned	blocklights[LMBLOCK_WIDTH*LMBLOCK_HEIGHT*3] __attribute__((align
 // Round v8.1 (2026-05-10): default flipped to ENABLED on G4 builds. The
 // "regressed -0.5..-2.3%" data was from Phase 4.4's initial smoke; the
 // round v3 retest 2026-05-08 (PPC_PLAN.md §13.2 status) reclassified it
-// as net-zero on G4 (quicksilver -0.4% noise, mini-g4 fillrate-bound).
+// as net-zero on G4 (PowerMac3,5 -0.4% noise, PowerMac10,1 fillrate-bound).
 // Forcing G4 to a scalar lightmap path defeats the point of having a
 // G4-targeted binary; AltiVec is what makes a G4 binary worth shipping
 // over the G3 binary. With v8 item 4 (scalar unroll) in tree, the off
 // default also makes G4 take a code path with no AltiVec benefit AND
 // the scalar unroll's longer dependency chains, which may pessimize on
-// PPC 7400 (sawtooth). Flipping makes G4 use what its hardware supports.
+// PPC 7400 (PowerMac3,1). Flipping makes G4 use what its hardware supports.
 // Pass `-noaltivec-lm` to disable for bisection. G3 unaffected (this
 // declaration is inside `#ifdef __ALTIVEC__` which is only defined for
 // the g4-targeted binary slice).
@@ -1430,7 +1430,7 @@ void R_BuildLightMap (msurface_t *surf, byte *dest, int stride)
 				{
 					// PPC port -- Round v8 item 4 -- 2-texel scalar
 					// unroll. PPC 7 50 (G3) lacks AltiVec so this is
-					// the only path on yosemite. Batching 6 loads ahead
+					// the only path on PowerMac1,1. Batching 6 loads ahead
 					// of 6 mul-adds exposes ILP to the integer pipe.
 					int rem = size;
 					if (!lmunroll_disabled)

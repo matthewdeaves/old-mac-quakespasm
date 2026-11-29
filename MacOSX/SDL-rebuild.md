@@ -20,7 +20,7 @@ fullscreen path is suspect on Leopard" -- real-hardware-verified this doesn't
 actually regress: dropped the ppc970 slice entirely (G5 now falls back to the
 same generic `ppc` slice G3/G4 already use, same mechanism dyld already uses
 for a G4 host falling back from a missing ppc970 slice), deployed to real
-imac-g5 (ATI Radeon 9600, Leopard 10.5.8), ran a full native-resolution
+iMac G5 (ATI Radeon 9600, Leopard 10.5.8), ran a full native-resolution
 (1440x900) FULLSCREEN timedemo: clean completion, 102.5 fps, no visual
 corruption, no crash -- matching (not regressing) the prior ppc970-slice
 result (102.3 fps) on the same hardware. The separate GL-1.x GPU-hang gate for

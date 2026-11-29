@@ -54,7 +54,7 @@ targets only.**
   Reinstalling Xcode 3.2.6 plus 2.5 from `prereqs/` is multi-hour recovery, and
   Q2 depends on the same install.
 - **`scripts/make-dmg.sh` defaults `DMG_HOST` to the first reachable Tiger box**
-  (G4 mini, then quicksilver, then sawtooth) and never the G3. The binary is
+  (G4 mini, then PowerMac3,5, then PowerMac3,1) and never the G3. The binary is
   still built on Lion; only the `hdiutil` step moved.
 - **The image is content-verified, not just `hdiutil verify`.** After building,
   `make-dmg.sh` mounts the finished image and md5s the 12 shipped code artifacts
@@ -70,7 +70,7 @@ targets only.**
 
 ## Alternatives rejected
 
-**Package on the 1999 Panther G3 (`yosemite`).** Rejected on evidence. On
+**Package on the 1999 Panther G3 (`PowerMac1,1`).** Rejected on evidence. On
 2026-05-31 a single byte flipped during that G3's `hdiutil` read → zlib → write
 and shipped a corrupt `ppc7400` slice in the Quake II sister port's DMG: a
 register-save `stw r31,...` (`0x93e1fffc`) became `0xe7e1fffc`, an illegal

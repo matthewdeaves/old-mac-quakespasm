@@ -67,11 +67,11 @@ a known-safe GPU, e.g. a GeForce-equipped Power Mac G5 tower.
 default) gives a 16-bit z-buffer and **0 stencil bits**, so `r_shadows`' stencil
 self-intersection mask never runs (`gl_rmain.c:1081`, `if (gl_stencilbits)`) and
 shadows render the doubled-alpha way; `vid_bpp 32` gives 24-bit depth and 8-bit
-stencil. Shipped 32 on **quicksilver** (Radeon 9000, verified stable over ~7
+stencil. Shipped 32 on **PowerMac3,5** (Radeon 9000, verified stable over ~7
 launches, about 3% cost, holds the 60 fps floor) and **2019 iMac** (Radeon Pro
 580X; a 2004-era driver wedge does not apply, but the machine was offline so it
 ships unverified). **Not** on G4 mini, and not on the fillrate-bound G3,
-sawtooth or Lion mini.
+PowerMac3,1 or Lion mini.
 
 ## Evidence and root causes
 
@@ -99,7 +99,7 @@ ADR 0006 on one authoritative layer per boot resolution.
 
 **Radeon 9200.** Ambiguous between the 32bpp mode itself and the *extra* boot
 `vid_restart` the machine config added on top of the one the ppc7400 baseline
-already does. Quicksilver (Radeon 9000) ran the identical path through ~7
+already does. PowerMac3,5 (Radeon 9000) ran the identical path through ~7
 launches with a clean +stencil, 24-bit-depth result, so the binary and the
 config pattern are fine and this is 9200-driver-specific. On retest G4 mini ran
 demo2 and demo1 fine at 24-bit z, and with `config.cfg` forced back to 16 its

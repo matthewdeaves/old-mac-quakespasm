@@ -998,7 +998,7 @@ void Host_Init (void)
 		// AltiVec), so it must be checked FIRST via the QS_ARCH_PPC970
 		// build macro — otherwise it would fall into the ppc7400 branch.
 		// On top of that, hw.model sysctl picks a per-machine overlay
-		// (the fat binary's per-arch dispatch can't tell mini-intel
+		// (the fat binary's per-arch dispatch can't tell Macmini2,1
 		// GMA 950 from iMac19,1 Radeon Pro 580X — both are x86_64;
 		// nor among the three G4s). Each known machine gets its
 		// hand-tuned visual + resolution stack; unknown models fall
@@ -1082,7 +1082,7 @@ void Host_Init (void)
 					}
 				}
 
-				// mini-sl (Macmini3,1, GeForce 9400, Snow Leopard) has no
+				// Macmini3,1 (GeForce 9400, Snow Leopard) has no
 				// stable hw.model entry above: Early 2009 Mac minis shipped
 				// as Macmini3,1 with EITHER a lone GeForce 9400M or a
 				// switchable 9400M+320M pair, so the model string alone
