@@ -48,6 +48,7 @@
 # from a zsh shell the whole list collapses to one word, nothing is pruned, and
 # the hash silently covers build/ and fires on every bench run. Read it with
 # `while IFS= read -r` instead, which behaves identically in all three.
+# shellcheck disable=SC2034 # read by the scripts that source this file
 SOURCE_STAMP_EXCLUDES='.git
 *.o
 *.d

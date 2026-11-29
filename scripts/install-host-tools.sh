@@ -42,7 +42,7 @@ if [ "${1:-}" = "--one-host" ]; then
 fi
 
 HOSTS=("$@")
-[ ${#HOSTS[@]} -eq 0 ] && HOSTS=(${HOSTS_ENV:-yosemite yosemite-tiger sawtooth quicksilver mini-g4 mini-intel imac-2019 imac-g5})
+[ ${#HOSTS[@]} -eq 0 ] && read -ra HOSTS <<< "${HOSTS_ENV:-yosemite yosemite-tiger sawtooth quicksilver mini-g4 mini-intel imac-2019 imac-g5}"
 
 # One claim per host, held only while that host is being written to. A machine
 # that is busy or unreachable is REPORTED AND SKIPPED, not waited for and not

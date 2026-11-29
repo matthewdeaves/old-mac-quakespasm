@@ -96,14 +96,10 @@ DMG_PORT_CONF="$PWD/scripts/dmg-port.conf" scripts/shared.sh smoke-dmg.sh  yosem
 scripts/bench.sh quicksilver demo1 1024x768
 scripts/bench.sh imac-2019   demo1 1024x768
 
-# Run the full baseline matrix (3 demos × 2 res × 3 runs each)
-scripts/full-bench.sh ppc        # 5 PPC machines
-scripts/full-bench.sh intel      # 2 Intel machines
-scripts/full-bench.sh all        # all 7 machines
-scripts/full-bench.sh sawtooth   # one machine
-
-# Same matrix in parallel (≈ wall time of the slowest leg = yosemite).
-# Default runs all 7 machines; --no-<machine> skips a leg if it's offline.
+# Full baseline matrix (3 demos × 2 res × 3 runs each) in parallel: wall time is
+# the slowest leg (yosemite). Default runs all machines; --no-<machine> skips a
+# leg if it's offline; naming machines runs only those.
+scripts/parallel-bench.sh sawtooth   # one machine
 scripts/parallel-bench.sh
 scripts/parallel-bench.sh --no-mini-intel --no-imac-2019
 
@@ -115,7 +111,7 @@ scripts/parallel-bench.sh --quick
 scripts/bench-and-commit.sh "Phase 2.1 BGRA lightmaps"
 
 # Custom subsets via env vars
-DEMOS=demo1 RESES=640x480 RUNS=2 scripts/full-bench.sh quicksilver
+DEMOS=demo1 RESES=640x480 RUNS=2 scripts/parallel-bench.sh quicksilver
 ```
 
 `benchmarks/results.csv` is a **rolling history**, every grid run appends.
@@ -143,8 +139,7 @@ before that commit use the old names, rows after use the new names.
 | `smoke-dmg.sh <machine> [demo]` | shared (build-host#96), same pin as above: launches the installed copy with the **production** config and `+timedemo`; PASS iff an fps line appears. The install→launch path that `deploy.sh` + bench would miss. |
 | `bench.sh <machine> <demo> <WxH> [runs]` | run timedemo on already-deployed bundle; append row to `benchmarks/results.csv`, or under `$BENCH_OUT_DIR` instead when that's set (a peer driving this through bench-evidence.sh, build-host#135) so a peer-run bench never dirties this repo's tree. Honors `$COMMIT` env (callers pin HEAD); exits non-zero on any NA run. mini-intel uses 60 s timeout (Core 2 Duo finishes timedemo fast); G4s 120 s (sawtooth 180 s, slower CPU); yosemite 240 s. This is the port's own per-machine fps tuning tool — different job from bench-evidence.sh below (evidence-of-validity, not fine-grained fps). |
 | `bench-evidence.sh <host> <round-label> [--requested k=v,...]` | buildhost's shared VALID/INVALID bundle-evidence tool (build-host#104), run via `scripts/shared.sh bench-evidence.sh`, needs `BENCH_ADAPTER="$PWD/scripts/bench-adapter.sh"` every call (docs/DEVELOPMENT.md). Launches through `bench-adapter.sh`, this port's own contract adapter (`PORT`/`INSTALL_BIN`/`bench_launch`/`bench_liveness`/`bench_effective_config`, sourcing `dmg-port.conf`) — the SAME production launch path `smoke-dmg.sh` proves safe, not `bench.sh`'s per-machine autoexec staging (ADR 0007: a live fullscreen mode switch can hard-crash the G3 or hard-hang the G5). Hash-verifies the installed binary, checks exit code, liveness, and `--requested` vs the effective in-game config (`+cvarlist` read-back); writes one timestamped bundle under `~/oldmac/evidence/quakespasm/`. `bench-compare.sh --baseline B1 [B2...] --candidate C1 [C2...]` (same pin) turns two rounds of bundles into a BETTER/WORSE/NO-DIFFERENCE/INCONCLUSIVE verdict, discarding the cold-start round. Contract: `old-mac-build-host/docs/bench-evidence.md`. |
-| `full-bench.sh [<machine>\|ppc\|intel\|all] [--quick]` | sweep demo1/demo2/demo3 × 1024x768/640x480 × 3 runs (sequential when more than one machine); `--quick` = demo1 only. `ppc` = the 5 PPC machines, `intel` = the 2 Intel machines, `all` = all 7 (default). |
-| `parallel-bench.sh [--reset] [--quick] [--no-<machine> ...]` | same sweep on all 7 machines concurrently. Default appends to `results.csv` (rolling history). `--reset` wipes both CSV + raw/ after backup; `--keep-csv` is a deprecated no-op kept for muscle memory. `--no-<machine>` flags skip individual machines if one is offline. Pins `$COMMIT` from HEAD at start so side commits during the bench can't drift the row tags. Wall time is dominated by the slowest leg (yosemite). |
+| `parallel-bench.sh [--reset] [--quick] [--no-<machine> ...] [<machine> ...]` | the demo1/demo2/demo3 × 1024x768/640x480 × 3-run sweep on all machines concurrently (`--quick` = demo1 only; naming machines runs only those). Default appends to `results.csv` (rolling history). `--reset` wipes both CSV + raw/ after backup; `--no-<machine>` flags skip individual machines if one is offline. Pins `$COMMIT` from HEAD at start so side commits during the bench can't drift the row tags. Wall time is dominated by the slowest leg (yosemite). |
 | `bench-and-commit.sh "<phase>"` | bench HEAD + commit the data in one shot. Refuses dirty trees, pins HEAD, then `parallel-bench.sh "$@"`, stages CSV + new raw logs, lands `bench: <phase> (HEAD <hash>)` commit with median fps summary. The canonical second-of-two commits per phase. |
 | `parse_qconsole.py <log>` | extract fps + GL info from a `qconsole.log` (`--json` for machine-readable) |
 | `make-icon.py [source.png]` | regenerate `MacOSX/QuakeSpasm.icns` from a source PNG (default: `MacOSX/newiconfinal.png`). **Legacy-only ICNS chunks** (Panther/Tiger compat, see file header for why iconutil is wrong). Default also refreshes `docs/images/quakespasm-icon{,-256}.png` (README hero strip); `--no-readme-refresh` to skip. `--keep-bg` to skip auto bg-removal if the source already has alpha (canonical Photoshop-touch-up workflow). Requires `~/quakespasm/.venv` (Pillow + numpy + scipy). |

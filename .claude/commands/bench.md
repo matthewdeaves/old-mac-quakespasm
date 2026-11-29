@@ -1,6 +1,6 @@
 ---
 description: Run a QuakeSpasm timedemo benchmark on one or more bench machines
-argument-hint: [yosemite|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019|ppc|intel|all] [demo1|demo2|demo3] [1024x768|640x480]
+argument-hint: [yosemite|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019] [demo1|demo2|demo3] [1024x768|640x480]
 ---
 
 Run a QuakeSpasm timedemo benchmark via the project's bench scripts.
@@ -16,15 +16,14 @@ Machines (Apple-codename / form-factor naming):
 - `imac-2019`, iMac 27" i5-9600K, Radeon Pro 580X 8 GB, 15.7.5 Sequoia
 
 Behavior:
-- If 1 arg (a machine name, `ppc`, `intel`, or `all`) → run the matrix
-  via `scripts/full-bench.sh $ARGUMENTS`. Sweeps demo1/2/3 ×
-  1024x768/640x480 × 3 runs. `ppc` = the four PPC machines; `intel` =
-  the two Intel machines; `all` = all 6. Wall time ~30 s on imac-2019,
+- If 1 arg (a machine name) → run the matrix for that machine via
+  `scripts/parallel-bench.sh $ARGUMENTS`. Sweeps demo1/2/3 ×
+  1024x768/640x480 × 3 runs. Wall time ~30 s on imac-2019,
   ~1 min on mini-intel, ~3 min each on the G4s, ~25 min on yosemite.
 - If 3 args (`<machine> <demo> <res>`) → single bench via
   `scripts/bench.sh $ARGUMENTS`. Single 3-run cell, ~30 s on
   Intel/G4, ~3 min on yosemite.
-- If no args → default to `scripts/parallel-bench.sh` (all 6 machines
+- If no args → default to `scripts/parallel-bench.sh` (all machines
   concurrently, wall time ≈ slowest leg = yosemite).
 
 Run the appropriate script with `Bash`. Don't try to rebuild manually with

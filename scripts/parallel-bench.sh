@@ -1,24 +1,15 @@
 #!/usr/bin/env bash
-# Run the bench matrix on all 6 machines concurrently.
-# Cuts wall time roughly to the slowest leg (G3) vs sequential.
+# Run the bench matrix (demo x res x runs) on the bench machines concurrently:
+# wall time is the slowest leg, not the sum.
 #
-# Machines (Apple-codename / form-factor naming):
-#   yosemite     PowerMac G3 B&W 449 MHz, Rage 128, 10.3.9 Panther
-#   yosemite-tiger  the SAME G3, booted from its 10.4.11 Tiger partition (opt-in)
-#   sawtooth     PowerMac G4 AGP 500 MHz, GeForce2 MX, 10.4.11 Tiger
-#   quicksilver  PowerMac G4    733 MHz, Radeon 9000, 10.4.11 Tiger
-#   mini-g4      Mac mini G4   1.25 GHz, Radeon 9200, 10.4.11 Tiger
-#   mini-intel   Mac mini Intel 2.33 GHz Core 2 Duo, GMA 950, 10.7.5 Lion
-#   imac-2019    iMac 27" 2019, i5-9600K @ 3.70 GHz, Radeon Pro 580X 8GB, 15.7.5 Sequoia
-#
-# usage: scripts/parallel-bench.sh [--reset] [--quick] [--no-<machine> ...]
-#   default:    runs all 6 machines and appends to rolling benchmarks/results.csv.
+# usage: scripts/parallel-bench.sh [--reset] [--quick] [--no-<machine> ...] [<machine> ...]
+#   default:    runs every machine and appends to rolling benchmarks/results.csv.
 #               History grows across phases — that's how we see improvement.
 #   --reset:    starts fresh epoch — wipes results.csv + raw/ first, but backs
 #               up results.csv to results.csv.bak.<ts> if non-empty.
 #               Use only when starting a brand new optimization round.
-#   --keep-csv: deprecated no-op (kept for backward compat with old muscle memory).
-#   --quick:    demo1 only × both res × 3 runs (forwarded to full-bench.sh).
+#   <machine>:  bench only the named machine(s); the rest are skipped.
+#   --quick:    demo1 only × both res × 3 runs.
 #   --no-yosemite     skip the G3 leg (rarely wanted — G3 is the playability floor)
 #   --yosemite-tiger  bench the G3 from its Tiger partition INSTEAD of Panther.
 #                     Both are the same Mac on the same IP with one OS booted, so
@@ -29,8 +20,8 @@
 #   --no-mini-intel   skip the Intel Mac mini leg (use if Lion is offline)
 #   --no-imac-2019    skip the 2019 iMac leg
 #
-# env vars (DEMOS / RESES / RUNS) are forwarded to full-bench.sh — see that
-# script for the full set of overrides.
+# env overrides: DEMOS="demo1 demo2 demo3"  RESES="1024x768 640x480"  RUNS=3
+# (--quick sets DEMOS=demo1 unless DEMOS is given).
 #
 # pre: bundles deployed to every target you're benching (scripts/deploy.sh
 #      <machine> for each). All three G4 machines share build/quakespasm-g4.
@@ -45,7 +36,7 @@
 #   - CSV row appends (>>) are atomic on Linux/macOS for writes < PIPE_BUF (4 KB);
 #     our rows are ~80 B so rows from machines won't interleave.
 #   - Raw log filenames include the machine name, so legs never collide.
-#   - SSH connections to all 5 hosts are independent.
+#   - SSH connections to the hosts are independent.
 
 set -euo pipefail
 
@@ -60,12 +51,12 @@ SKIP[mini-g4]=0
 SKIP[mini-intel]=0
 SKIP[imac-2019]=0
 SKIP[imac-g5]=0
-PASSTHRU=()  # extra flags forwarded to full-bench.sh (--quick etc)
+QUICK=0
+ONLY=()
 for arg in "$@"; do
   case "$arg" in
     --reset)            RESET=1 ;;
-    --keep-csv)         ;;  # deprecated no-op
-    --quick)            PASSTHRU+=("$arg") ;;
+    --quick)            QUICK=1 ;;
     --no-yosemite)      SKIP[yosemite]=1 ;;
     --yosemite-tiger)   SKIP[yosemite-tiger]=0; SKIP[yosemite]=1 ;;
     --no-yosemite-tiger) SKIP[yosemite-tiger]=1 ;;
@@ -75,10 +66,18 @@ for arg in "$@"; do
     --no-mini-intel)    SKIP[mini-intel]=1 ;;
     --no-imac-2019)     SKIP[imac-2019]=1 ;;
     --no-imac-g5)       SKIP[imac-g5]=1 ;;
-    -h|--help)          sed -n '2,33p' "$0"; exit 0 ;;
+    -h|--help)          sed -n '2,25p' "$0"; exit 0 ;;
+    yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel|imac-2019|imac-g5) ONLY+=("$arg") ;;
     *) echo "unknown arg: $arg" >&2; exit 2 ;;
   esac
 done
+if [ "${#ONLY[@]}" -gt 0 ]; then
+  for m in "${!SKIP[@]}"; do SKIP[$m]=1; done
+  for m in "${ONLY[@]}"; do SKIP[$m]=0; done
+fi
+if [ "$QUICK" -eq 1 ]; then DEMOS="${DEMOS:-demo1}"; else DEMOS="${DEMOS:-demo1 demo2 demo3}"; fi
+RESES="${RESES:-1024x768 640x480}"
+RUNS="${RUNS:-3}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CSV="$REPO_ROOT/benchmarks/results.csv"
@@ -175,11 +174,18 @@ for LEG in "${ACTIVE_LEGS[@]}"; do
   printf "[parallel-bench] %-12s log: %s\n" "$LEG" "${LEG_LOG[$LEG]}"
 done
 
-# Launch each active leg in the background; full-bench.sh handles the per-target
-# matrix sweep and bench.sh writes its rows directly to the shared CSV (atomic
-# small appends — see header comment).
+# One leg = the whole demo x res matrix on one machine; bench.sh writes its rows
+# directly to the shared CSV (atomic small appends — see header comment).
+sweep () {
+  local m=$1 r d
+  for r in $RESES; do
+    for d in $DEMOS; do
+      "$REPO_ROOT/scripts/bench.sh" "$m" "$d" "$r" "$RUNS"
+    done
+  done
+}
 for LEG in "${ACTIVE_LEGS[@]}"; do
-  "$REPO_ROOT/scripts/full-bench.sh" "$LEG" "${PASSTHRU[@]}" > "${LEG_LOG[$LEG]}" 2>&1 &
+  sweep "$LEG" > "${LEG_LOG[$LEG]}" 2>&1 &
   LEG_PID[$LEG]=$!
   printf "[parallel-bench] %-12s pid=%s\n" "$LEG" "${LEG_PID[$LEG]}"
 done

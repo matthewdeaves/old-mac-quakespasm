@@ -207,7 +207,8 @@ for HOST in sawtooth quicksilver mini-g4; do
 
   # Start quakespasm with a long timedemo, then run `sample` against the PID
   # for SAMPLE_SECS seconds. Kill quakespasm cleanly after sample finishes.
-  HOST="$HOST" _claim "$HOST" bash -c _profile_sample
+  export HOST
+  _claim "$HOST" bash -c _profile_sample
 
   scp -q "$HOST:/tmp/sample.out" "$OUT_DIR/${HOST}_${DEMO}_${RES}.sample" || {
     echo "[profile-pass] FAIL: sample.out missing on $HOST"

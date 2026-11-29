@@ -199,14 +199,6 @@ REMOTE_DESKTOP_DIR="\$HOME/oldmac/quakespasm/screens-\$(hostname -s)"
 REMOTE_QUAKE="/Applications/QuakeSpasm"
 LOCAL_FETCH_DIR="$REPO_ROOT/benchmarks/screenshots/$TARGET"
 
-# Build the +cmd1 +cmd2 ... cmdline. wait-pumps a cmd-buffer pause for
-# one frame; SETTLE_WAITS lets the engine render N frames at the new
-# vantage before the screenshot fires. SHOT_WAITS lets the file write
-# complete before we move to the next vantage. Generous on G3 (slower
-# frame rate → fewer wall-time ms per wait) but harmless on faster hosts.
-SETTLE_WAITS=30     # ~1.2s on G3, ~0.15s on Lion — frames-of-render budget
-SHOT_WAITS=30       # let TGA writer flush — TGA is fast (no zlib)
-
 # Quake's cmdline +cmd parser truncates at CMDLINE_LENGTH (256 chars,
 # common.c:58). 10 vantages with N waits each balloons past 6 KB of
 # cmdline text — way over the cap, which is why an earlier version of
@@ -281,6 +273,7 @@ MANIFEST_TEXT="$(manifest)"
 #   2. launch the fat bundle with our cmd sequence (below, via launch-game.sh)
 #   3. wait for it to exit (or TERM after timeout)
 #   4. mkdir the output folder, move PNGs there, write manifest
+# shellcheck disable=SC2087 # client-side expansion of the paths is intended
 ssh "$HOST" bash <<EOF
 set -e
 cd "$REMOTE_QUAKE"
@@ -338,6 +331,7 @@ fi
 "$_PICK" launch-game.sh --stop "$HOST" "$SHOT_GPID" >&2 && SHOT_GPID="" || {
   echo "[screenshot] engine pid $SHOT_GPID survived TERM; quit it by hand" >&2; exit 1; }
 
+# shellcheck disable=SC2087 # client-side expansion of the paths is intended
 ssh "$HOST" bash <<EOF
 set -e
 cd "$REMOTE_QUAKE"

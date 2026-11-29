@@ -21,12 +21,16 @@ f="${1:?usage: $0 FILE}"
 
 # u32 at byte offset $1, big-endian ($2=be) or little-endian ($2=le), as decimal.
 u32 () {
-	set -- $(od -An -tu1 -j "$1" -N4 "$f") "$2"
-	[ "$#" -eq 5 ] || { echo 0; return; }
-	if [ "$5" = be ]; then
-		echo $(( ($1 << 24) | ($2 << 16) | ($3 << 8) | $4 ))
+	bytes=$(od -An -tu1 -j "$1" -N4 "$f")
+	b1="" b2="" b3="" b4="" extra=""
+	read -r b1 b2 b3 b4 extra <<-END
+	$bytes
+	END
+	[ -n "$b4" ] && [ -z "$extra" ] || { echo 0; return; }
+	if [ "$2" = be ]; then
+		echo $(( (b1 << 24) | (b2 << 16) | (b3 << 8) | b4 ))
 	else
-		echo $(( ($4 << 24) | ($3 << 16) | ($2 << 8) | $1 ))
+		echo $(( (b4 << 24) | (b3 << 16) | (b2 << 8) | b1 ))
 	fi
 }
 

@@ -243,7 +243,7 @@ for i in $(seq 1 "$RUNS"); do
   LAUNCH_ERR="$(mktemp)"
   GPID="$("$_PICK" launch-game.sh "$HOST" quakespasm --max-secs $((TIMEOUT + 120)) -- \
     sh -c "cd /Applications/QuakeSpasm && exec ./Quakespasm.app/Contents/MacOS/quakespasm -nolauncher -basedir . -nosound -condebug -fullscreen -noarchautoexec +vid_width $W +vid_height $H +vid_vsync 0 ${EXTRA_CVARS:+$EXTRA_CVARS }+timedemo $DEMO" \
-    2>"$LAUNCH_ERR" | awk '/^PID/ {print $2}')" || true
+    2>"$LAUNCH_ERR" | awk '/^PID/ {print $2}')" || GPID=""  # empty GPID is the failure signal, checked next
   if [ -z "$GPID" ]; then
     echo "[bench $TARGET] FAIL: launch refused or failed:" >&2
     cat "$LAUNCH_ERR" >&2; rm -f "$LAUNCH_ERR"
@@ -256,7 +256,7 @@ for i in $(seq 1 "$RUNS"); do
       if [ -f qconsole.log ] && grep -q 'frames.*seconds.*fps\\|Quake Error' qconsole.log 2>/dev/null; then break; fi
       kill -0 $GPID 2>/dev/null || break
       sleep 1; j=\$((j+1))
-    done" || true
+    done" || echo "[bench $TARGET] WARN: wait on $HOST failed; run $i is recorded from whatever qconsole.log holds (NA if none)" >&2
   if ! "$_PICK" launch-game.sh --stop "$HOST" "$GPID" >&2; then
     echo "[bench $TARGET] FAIL: engine pid $GPID survived TERM; quit it by hand" >&2
     exit 4

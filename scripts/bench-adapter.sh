@@ -50,6 +50,7 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # on every host this adapter targets, workstation included (deploy-dmg.sh
 # installs there too, no ssh). Switch to the plain absolute path once #107 is
 # fixed.
+# shellcheck disable=SC2034 # contract variable, read by the shared bench-evidence.sh
 INSTALL_BIN='../../Applications/QuakeSpasm/Quakespasm.app/Contents/MacOS/quakespasm'
 
 BENCH_DEMO="${BENCH_DEMO:-$SMOKE_DEMO}"
@@ -60,7 +61,7 @@ _sh_host() {
 }
 
 bench_launch() {
-	local host="$1" round="$2" workdir="$3"
+	local host="$1" workdir="$3"
 	local class v tmo out rc
 
 	# Same CLASS/timeout lookup as smoke-dmg.sh, run ON the host so a class
