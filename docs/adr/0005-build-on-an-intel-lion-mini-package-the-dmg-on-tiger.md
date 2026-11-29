@@ -23,8 +23,8 @@ tools cannot write old ones, and that decides where each step runs.
   fail to mount on Panther. A Tiger-built UDZO mounts on Panther and on
   everything newer.
 
-Two identical Intel minis exist, `Lion mini` and `headless Lion mini`
-(10.188.1.164): same Macmini2,1, 10.7.5, identical toolchain. Several
+Two identical Intel minis exist, `Lion mini` and `headless Lion mini`:
+same Macmini2,1, 10.7.5, identical toolchain. Several
 repositories and agents may want one at once, this port shares the minis with
 the Quake II and Quake III sister projects.
 
