@@ -35,15 +35,9 @@ cd "$REPO_ROOT"
 export QS_PORT_VERSION="${QS_PORT_VERSION:-$(git -C "$REPO_ROOT" describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo unknown)}"
 echo "[build-fat] stamping port version: $QS_PORT_VERSION"
 
-# Slices this script builds on the build host, and the Mach-O arch name each must
-# show in the fat header. arm64 is appended below when present.
-SLICES="g3 g4 g5 lion i386"
-slice_arch() {
-  case "$1" in
-    g3) echo ppc750 ;; g4) echo ppc7400 ;; g5) echo ppc970 ;;
-    lion) echo x86_64 ;; i386) echo i386 ;; arm64) echo arm64 ;;
-  esac
-}
+# SLICES and slice_arch (slice -> Mach-O arch name): scripts/slices.sh.
+# shellcheck source=scripts/slices.sh
+. "$REPO_ROOT/scripts/slices.sh"
 
 # Claim ONE build host for the whole run: the slices accumulate in its
 # oldmac/quakespasm/src/Quake/ tree and lipo runs there.

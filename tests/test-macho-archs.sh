@@ -3,7 +3,19 @@
 # No hardware, no lipo: builds tiny headers with printf in a temp dir.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-MACHO=$("$here/scripts/shared.sh" --resolve macho-archs.sh 2>/dev/null) || { echo "SKIP: pinned macho-archs.sh not resolvable (set OLDMAC_BUILDHOST_REPO)"; exit 0; }
+FIXTURE="$here/tests/fixtures/macho-archs.sh"
+# Full mode (OLDMAC_BUILDHOST_REPO set): run the canonical script at the pin and
+# check the vendored copy has not drifted. Fixture mode (public CI, no build-host
+# checkout): run the vendored copy.
+if [ -n "${OLDMAC_BUILDHOST_REPO:-}" ]; then
+	MACHO=$("$here/scripts/shared.sh" --resolve macho-archs.sh) || { echo "FAIL: cannot resolve pinned macho-archs.sh"; exit 1; }
+	echo "mode: full (canonical script from $OLDMAC_BUILDHOST_REPO)"
+	cmp -s "$MACHO" "$FIXTURE" && echo "ok   vendored fixture is byte-identical to the pinned script" \
+		|| { echo "FAIL tests/fixtures/macho-archs.sh differs from the pinned script (refresh it)"; exit 1; }
+else
+	MACHO=$FIXTURE
+	echo "mode: fixture (vendored copy)"
+fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 fail=0

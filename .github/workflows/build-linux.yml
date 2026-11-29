@@ -13,6 +13,7 @@ jobs:
     - name: Tests without hardware
       run: |
         sh tests/test-macho-archs.sh
+        bash tests/test-machine-cfgs.sh
         bash tests/test-deploy-stage.sh
         python3 tests/perf-reuse-check.py
 

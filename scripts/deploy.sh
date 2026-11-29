@@ -80,6 +80,8 @@ rsync -av --partial --checksum $RSYNC_EXTRA -e "ssh $SSH_OPTS" \
 # build-host checkout, so scp the cached copy for the remote block below to run
 # and delete. Required: a deploy that cannot clear quarantine does not report OK.
 CLQ_CACHED="$("$REPO_ROOT/scripts/shared.sh" --resolve clear-launch-quarantine.sh)"
+# Removed on every exit path (md5 mismatch, quarantine failure, success).
+trap 'rm -rf "$STAGE"; ssh $SSH_OPTS "$HOST" "rm -f ~/.qs-clear-launch-quarantine.sh" >/dev/null 2>&1 || true' EXIT
 scp -pq $SSH_OPTS "$CLQ_CACHED" "$HOST:.qs-clear-launch-quarantine.sh"
 
 # Post-deploy verification: md5 the binary and icon on the target against the
@@ -121,7 +123,6 @@ if [ ! -x ~/.qs-clear-launch-quarantine.sh ]; then
   echo "[deploy] FAIL: quarantine script missing on $(hostname -s)" >&2
   exit 1
 fi
-~/.qs-clear-launch-quarantine.sh "$APP" || { echo "[deploy] FAIL: quarantine clear failed" >&2; rm -f ~/.qs-clear-launch-quarantine.sh; exit 1; }
-rm -f ~/.qs-clear-launch-quarantine.sh
+~/.qs-clear-launch-quarantine.sh "$APP" || { echo "[deploy] FAIL: quarantine clear failed" >&2; exit 1; }
 
 echo "[deploy] OK on $(hostname -s)"'

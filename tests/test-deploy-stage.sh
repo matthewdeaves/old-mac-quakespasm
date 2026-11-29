@@ -117,7 +117,7 @@ if [ -z "$MACHO" ]; then
 else
 # ---- build-fat.sh: stamp gate, missing slice, lipo readback ----
 f="$tmp/fat"; mkdir -p "$f/scripts" "$f/build"
-cp "$here/scripts/build-fat.sh" "$here/scripts/source-stamp-excludes.sh" "$here/scripts/claim-build-host.sh" "$f/scripts/"
+cp "$here/scripts/build-fat.sh" "$here/scripts/source-stamp-excludes.sh" "$here/scripts/slices.sh" "$here/scripts/claim-build-host.sh" "$f/scripts/"
 # The sandbox has a fake shared.sh, so it gets the pinned canonical macho-archs.sh itself.
 cp "$MACHO" "$f/scripts/macho-archs.sh"
 cat > "$f/scripts/shared.sh" <<'FAKE'

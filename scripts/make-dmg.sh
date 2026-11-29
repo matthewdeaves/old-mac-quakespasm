@@ -63,19 +63,14 @@ fi
 # artifact we are about to ship. Same re-exec as bench.sh; see
 # scripts/pick-bench-host.sh.
 #
-# Note what is NOT being fixed here: the candidate loop above picks the first
-# REACHABLE box, and reachable is not free. If that box turns out to be held,
-# the claim below fails and this script stops. It does not silently move to the
-# next candidate, because "never work around a busy host by picking a different
-# one" is the rule, and a release image built on a different machine than the
-# one reported is exactly the kind of thing nobody notices. Set DMG_HOST
-# explicitly to choose another.
+# Contract: the claim is on DMG_HOST exactly as resolved. If it is held the run
+# stops; it never moves to another candidate. Set DMG_HOST to choose another.
 #
 # The inner scripts/build-fat.sh claims a LION mini, a different host from this
 # Tiger one, so the two locks do not interact. The RETRO_BENCH_LOCK guard is
-# still checked, because acquiring is not reentrant: pick-bench-host.sh:246 is a
-# bare mkdir that fails even for the current owner, and cmd_run at :306 releases
-# unconditionally, so a nested claim would free the box mid-run.
+# still checked, because acquiring is not reentrant: the picker's acquire fails
+# even for the current owner, and its --run releases unconditionally, so a nested
+# claim would free the box mid-run.
 _PICK="$REPO_ROOT/scripts/shared.sh"
 if [ "${RETRO_BENCH_LOCK:-}" != "$DMG_HOST" ] && [ "${BENCH_NO_LOCK:-0}" != 1 ] && [ -x "$_PICK" ]; then
 	export RETRO_BENCH_LOCK="$DMG_HOST" DMG_HOST
@@ -99,7 +94,10 @@ ARCHS=$("$REPO_ROOT/scripts/macho-archs.sh" "$BIN" 2>/dev/null || echo)
 # cannot build, so it is optional at fuse time and its absence is a Rosetta 2
 # downgrade rather than a broken release. Say which way it went, though, so a
 # release that quietly lost it is not mistaken for one that never had it.
-for a in ppc750 ppc7400 ppc970 i386 x86_64; do
+# shellcheck source=scripts/slices.sh
+. "$REPO_ROOT/scripts/slices.sh"
+for s in $SLICES; do
+  a="$(slice_arch "$s")"
   case " $ARCHS " in
     *" $a "*) ;;
     *) echo "[make-dmg] $BIN is missing the $a slice (got: ${ARCHS:-none}), run scripts/build-fat.sh" >&2; exit 1;;
