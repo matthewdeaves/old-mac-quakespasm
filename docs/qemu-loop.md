@@ -10,6 +10,6 @@ Run inside `scripts/pick-bench-host.sh --run the QEMU VM <label> -- <script>`:
 4. `scripts/screenshot.sh the QEMU VM` (frame check)
 
 ## Notes
-- Games start through shared `launch-game.sh` (one game per host); see `docs/ticketing.md` for lock exports.
+- Games start through shared `launch-game.sh` (one game per host); see `docs/SCRIPT-CONTRACTS.md` for lock exports.
 - Bundles are marked VM; class fps floors are met on real hardware, not here.
 - A VM-only fault may be the emulator: route it to qemumac before blaming the port.

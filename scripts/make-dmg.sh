@@ -123,7 +123,7 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
   DMG_STAGE_HOST="${DMG_STAGE_HOST-$(_fleet_os '^1[1-9]\.' | head -1)}"
   if [ -n "$DMG_STAGE_HOST" ]; then
     # Claim it like build-fat.sh claims its g3/g4/i386 host: a split
-    # acquire/release pair, so BENCH_LOCK_CLAIM is required (ticketing-workflow.md)
+    # acquire/release pair, so BENCH_LOCK_CLAIM is required (docs/SCRIPT-CONTRACTS.md)
     # - without it the picker can only match user@host:repo, which every
     # session in this repo shares, and a sibling's --release would silently
     # drop this claim. DMG_HOST's own claim above is a single --run (acquire +

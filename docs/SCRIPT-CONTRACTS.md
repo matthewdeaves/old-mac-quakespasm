@@ -45,3 +45,9 @@ A fullscreen hard-kill on the G3 leaves Panther's display LUT corrupt (black scr
 `scripts/build-fat.sh` builds the fat app; `scripts/build.sh <target>` is the one-slice entry point.
 `scripts/deploy.sh <machine>` deploys; `scripts/smoke-dmg.sh <host>` checks the installed app.
 `scripts/bench.sh <machine> <demo> <WxH>` measures a timedemo. `scripts/shared.sh` selects the pinned shared tools.
+
+## Lock exports
+
+- **`BENCH_NO_LOCK=1`** is a local escape hatch some scripts honour to skip the claim, for debugging the picker itself; the shared picker does not read it. Never use it to get past a machine someone else is holding.
+- **A split acquire/release pair must export `BENCH_LOCK_CLAIM`.** Without it the picker can only match `user@host:repo`, which every session in this repo shares, so a sibling session's `--release` silently drops your lock. `--run` handles this itself; `build-fat.sh` and `build.sh` export it. Measured 2026-08-22.
+- **Guard a re-exec on WHICH host is held, not whether any is.** `pick-bench-host.sh --run` exports `RETRO_BENCH_LOCK` naming the claimed host, so `[ -z "${RETRO_BENCH_LOCK:-}" ]` means "inside ANY claim" and makes a script skip claiming a DIFFERENT machine. Compare against the target: `[ "${RETRO_BENCH_LOCK:-}" != "$TARGET" ]`. Ten scripts were wrong; fixed in 77b78a02.
