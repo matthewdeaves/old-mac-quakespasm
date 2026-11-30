@@ -7,6 +7,20 @@
 
 _md5() { if command -v md5sum >/dev/null 2>&1; then md5sum "$1" | awk '{print $1}'; else md5 -q "$1"; fi; }
 
+# Mach-O by header magic (thin feedface/feedfacf/cefaedfe/cffaedfe; fat cafebabe with
+# 1..29 slices, which a Java .class is not), never file(1): minimal images lack it.
+_is_macho() {
+	local magic n
+	magic=$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n')
+	case "$magic" in
+		feedface|feedfacf|cefaedfe|cffaedfe) return 0 ;;
+		cafebabe)
+			n=$(od -An -tu1 -j4 -N4 "$1" 2>/dev/null | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 }')
+			[ -n "$n" ] && [ "$n" -ge 1 ] && [ "$n" -lt 30 ] ;;
+		*) return 1 ;;
+	esac
+}
+
 # autoexec cfgs ship comment-stripped: Cbuf_Execute splits on ';' before it
 # looks for '//', so a semicolon in a comment would run the rest of the line.
 # They land in Resources/ BEFORE sign_app, which seals Resources at sign time.
@@ -68,7 +82,7 @@ sign_app() {
 		echo "stage-app: FATAL: the .app signature does not validate" >&2; return 1; }
 	bad=$(find "$app" -type f \( -name '*.dylib' -o -perm -u+x \) 2>/dev/null |
 		while IFS= read -r f; do
-			file "$f" 2>/dev/null | grep -q 'Mach-O' || continue
+			_is_macho "$f" || continue
 			codesign -v "$f" >/dev/null 2>&1 || echo "  ${f#"$app"/}"
 		done)
 	[ -z "$bad" ] || { echo "stage-app: FATAL: not validly signed:" >&2; echo "$bad" >&2; return 1; }

@@ -3,13 +3,23 @@
 
 No GL context or game data required. This checks invalidation and numerical
 equivalence; hardware rendering and performance still require the fleet tests.
-Run on the orchestration Mac: python3 tests/perf-reuse-check.py
+Run on the orchestration Mac or Linux: python3 tests/perf-reuse-check.py
+Needs clang and the SDL2 headers (quakedef.h includes them); without either it
+prints SKIP and exits 0. CI installs libsdl2-dev so the compile cell runs there.
 """
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def sdl2_headers_found():
+    probe = subprocess.run(["clang", "-fsyntax-only", "-x", "c", "-DSDL_FRAMEWORK", "-F", str(ROOT / "MacOSX"), "-"],
+                           input="#include <SDL2/SDL.h>\n", text=True, capture_output=True)
+    return probe.returncode == 0
 
 
 def function(file, name):
@@ -279,6 +289,9 @@ for file, name in [
 ]:
     parts.append(function(file, name))
 parts.append(checks)
+if not shutil.which("clang") or not sdl2_headers_found():
+    print("SKIP perf-reuse-check: clang or the SDL2 headers (SDL2/SDL.h) are not available here")
+    sys.exit(0)
 with tempfile.TemporaryDirectory(prefix="qs-perf-check-") as tmp:
     source, exe = Path(tmp) / "check.c", Path(tmp) / "check"
     source.write_text("\n".join(parts))

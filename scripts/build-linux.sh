@@ -106,5 +106,5 @@ make -f Makefile -j"$(nproc)" "${MAKE_VARS[@]}" \
 
 mkdir -p "$REPO_ROOT/build"
 mv quakespasm "$REPO_ROOT/build/$OUT_NAME"
-file "$REPO_ROOT/build/$OUT_NAME"
+command -v file >/dev/null 2>&1 && file "$REPO_ROOT/build/$OUT_NAME"  # informational only
 echo "[build-linux] done → build/$OUT_NAME"

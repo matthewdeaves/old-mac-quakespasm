@@ -77,11 +77,22 @@ bash -c '. "$1/scripts/stage-app.sh"; stage_app "$2" "$1/build/quakespasm-fat" v
 cat > "$bin/codesign" <<'FAKE'
 #!/bin/sh
 [ "$1" = -v ] && [ -n "${FAKE_BADSIG:-}" ] && exit 1
+[ "$1" = -v ] && [ -n "${FAKE_BADFILE:-}" ] && [ "${2##*/}" = "$FAKE_BADFILE" ] && exit 1
 exit 0
 FAKE
 chmod +x "$bin/codesign"
 bash -c '. "$1/scripts/stage-app.sh"; sign_app "$2"' _ "$r" "$app" >/dev/null 2>&1 && ok "sign_app passes a valid signature" || bad "sign_app valid"
 FAKE_BADSIG=1 bash -c '. "$1/scripts/stage-app.sh"; sign_app "$2"' _ "$r" "$app" >/dev/null 2>&1 && bad "sign_app accepted a bad signature" || ok "sign_app fails an invalid signature"
+# the per-file pass finds Mach-O by header magic: with no file(1) on PATH an unsigned one still fails the bundle
+mkfat_thin () { printf '\376\355\372\316\000\000\000\022\000\000\000\012' > "$1"; chmod +x "$1"; }
+mkfat_thin "$app/Contents/MacOS/badlib.dylib"; printf '\312\376\272\276\000\000\000\064' > "$app/Contents/MacOS/Foo.class"; chmod +x "$app/Contents/MacOS/Foo.class"
+nf="$tmp/nofile"; mkdir -p "$nf"
+for t in find od tr awk basename dirname cat head sed mkdir mv; do ln -sf "$(command -v "$t")" "$nf/$t"; done
+ln -sf "$bin/codesign" "$nf/codesign"
+nofile_sign () { PATH="$nf" FAKE_BADFILE="$1" "$BASH" -c '. "$1/scripts/stage-app.sh"; sign_app "$2"' _ "$r" "$app" >"$tmp/sign.log" 2>&1; }
+nofile_sign badlib.dylib && bad "sign_app passed an unsigned Mach-O without file(1)" || { grep -q badlib.dylib "$tmp/sign.log" && ok "sign_app checks every Mach-O by header magic, without file(1)" || bad "sign_app named no file: $(cat "$tmp/sign.log")"; }
+nofile_sign Foo.class && ok "sign_app skips a Java .class (cafebabe, version 52)" || bad "sign_app tripped on a .class: $(cat "$tmp/sign.log")"
+rm -f "$app/Contents/MacOS/badlib.dylib" "$app/Contents/MacOS/Foo.class"
 rm "$bin/codesign"
 
 # ---- deploy.sh md5 gate ----

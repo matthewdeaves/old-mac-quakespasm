@@ -3,6 +3,9 @@
 Search by ticket or date; entries are newest first.
 Archive: `docs/archive/BUGFIXES.md`.
 
+## 2026-11-30 file(1) assumed present; Linux CI red on the perf-reuse compile test
+`stage-app.sh` found the Mach-O files to check for a valid signature with `file | grep Mach-O`; with no file(1) it checked none and passed. It now tests the header magic (`_is_macho`; a Java .class is not Mach-O). The informational `file` calls in build.sh and build-linux.sh are guarded by `command -v file`. tests/perf-reuse-check.py compiles Quake sources that include SDL2/SDL.h: it prints SKIP and exits 0 where clang or the SDL2 headers are missing, and build-linux.yml installs libsdl2-dev so CI runs the compile. Tests: tests/test-deploy-stage.sh (unsigned Mach-O named without file(1), .class skipped).
+
 ## 2026-11-29 make-dmg.sh DMG byte-flip lesson (from the Quake II port), stale quarantine helper on the stage host
 `hdiutil verify` checks only the UDIF container's internal checksum, not that the stored bytes match the source. In the Quake II port a single byte flipped in the rsync to hdiutil chain (bad sector or RAM glitch on an old build host) passed verify and turned a register-save (stw r31) in the ppc7400 slice into an illegal 64-bit opcode, crashing every G4 at launch while deploy.sh (no DMG) was fine. make-dmg.sh therefore mounts the finished image and md5s the binaries inside it against the source (one VERIFY_FILES list), retrying on mismatch.
 Also: ~/.qs-clear-launch-quarantine.sh, scp'd to the stage host, is now removed by the EXIT traps on both legs, so a failed run no longer leaves it behind.

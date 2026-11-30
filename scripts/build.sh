@@ -151,7 +151,7 @@ ssh $SSH_OPTS "$BUILD_HOST" "cd $REMOTE_TREE/Quake && \
 mkdir -p "$REPO_ROOT/build"
 echo "[build] fetch -> build/quakespasm-$TARGET"
 scp -q $SSH_OPTS "$BUILD_HOST:$REMOTE_TREE/Quake/quakespasm-$TARGET" "$REPO_ROOT/build/quakespasm-$TARGET"
-file "$REPO_ROOT/build/quakespasm-$TARGET"
+command -v file >/dev/null 2>&1 && file "$REPO_ROOT/build/quakespasm-$TARGET"  # informational only
 
 # Every PPC slice MUST carry its exact cpusubtype: the compiler does not always
 # stamp it (-faltivec yields ALL), and a generic ppc (ALL) slice makes the
