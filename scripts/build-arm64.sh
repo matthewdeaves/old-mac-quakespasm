@@ -28,7 +28,8 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-. "$REPO_ROOT/scripts/source-stamp.sh"
+# shellcheck source=/dev/null
+. "$("$REPO_ROOT/scripts/shared.sh" --resolve source-stamp.sh)"
 . "$REPO_ROOT/scripts/source-stamp-excludes.sh"
 cd "$REPO_ROOT"
 

@@ -8,14 +8,14 @@ Where a mistake produced a standing decision, the mechanism and the evidence
 live in the ADR named at the end of the entry and are not repeated here.
 
 > **Naming note (2026-05-09).** Older entries and older CSV rows use `g3`, `g4`,
-> `g4mini`, `lion`. Those are the same hardware as `yosemite`, `quicksilver`,
-> `mini-g4`, `mini-intel`. `sawtooth` (G4 AGP tower) joined after the rename.
+> `g4mini`, `lion`. Those are the same hardware as `PowerMac1,1`, `PowerMac3,5`,
+> `PowerMac10,1`, `Macmini2,1`. `PowerMac3,1` (G4 AGP tower) joined after the rename.
 
 ---
 
 ## 2026-09-25: batching multiple download chunks per server tick wedged the download on real hardware (#64)
 
-Measured (self-host rig, mini-intel server + mini-g4 client, negligible LAN
+Measured (self-host rig, Macmini2,1 server + PowerMac10,1 client, negligible LAN
 RTT) that in-protocol download throughput was bounded by `sys_ticrate`
 (one `svcdp_downloaddata` chunk queued per server tick, ~50ms default) and
 not by ack round-trip time. The obvious fix looked like: queue several
@@ -50,27 +50,27 @@ same number, and only real hardware exposes the gap.**
 
 ---
 
-## 2026-08-31: imac-2019's DMG-installed launch hung on a live Desktop-folder TCC prompt, not a crash
+## 2026-08-31: iMac19,1's DMG-installed launch hung on a live Desktop-folder TCC prompt, not a crash
 
 Cutting the v1.15.7 release DMG, `deploy-dmg.sh` + `smoke-dmg.sh` (the real
-install-and-launch path) hung on imac-2019 with no fps line and no crash
+install-and-launch path) hung on iMac19,1 with no fps line and no crash
 report. `ps aux` showed the process genuinely alive (S state, near-zero CPU)
 for 2+ minutes -- not dead, blocked. The user was physically at the machine
 and confirmed it directly: a live "Quakespasm.app would like to access files
 in your Desktop folder" TCC dialog was sitting on screen, needing a human
 click. Allowing it unblocked the launch immediately (215.8 fps, clean).
 
-Root cause: every target, imac-2019 included, installs to `~/Desktop/quake/`,
+Root cause: every target, iMac19,1 included, installs to `~/Desktop/quake/`,
 and Desktop is TCC-protected on modern macOS. This repo's own README already
 documents this exact failure and its fix ("Put the game folder in
 `/Applications`, not on the Desktop") -- just for a human's manual install,
 not the fleet's own deploy path, which still uses `~/Desktop/quake/`
-everywhere including imac-2019. A version bump changes the ad-hoc-signed
+everywhere including iMac19,1. A version bump changes the ad-hoc-signed
 binary's CDHash (Info.plist is inside the sealed resources), so macOS treats
 each new build as unrecognized and re-prompts -- this will recur on every
 future release, and no agent can dismiss it remotely; it needs a human at
 the screen every time. `smoke-dmg.sh`'s 45s timeout reports this as FAIL
-(crash-or-hang) on imac-2019, which is misleading -- it's neither.
+(crash-or-hang) on iMac19,1, which is misleading -- it's neither.
 
 **Lesson: a hung process that is genuinely alive (not zombied, not exited,
 low CPU, `ps` shows it running) on a machine with a real display is a
@@ -89,7 +89,7 @@ the hard way:
    `-mmacosx-version-min=10.5` (Leopard-only, matches this repo's stated
    floor). dyld picks that slice on ANY G5 CPU regardless of the booted OS
    (fat-binary selection is CPU-subtype based, not OS-aware), so it loads on
-   g5-panther/g5-tiger/quad-tiger and crashes: `dyld: Symbol not found:
+   G5/G5/Quad G5 and crashes: `dyld: Symbol not found:
    ___stderrp`/`_kTISPropertyUnicodeKeyLayoutData`, missing on the older
    libSystem/Carbon. Not a bug -- confirmed 3 for 3, always the same cause.
 2. **create-dmg's DMG layout** (issue #38): tested before wiring into
@@ -99,7 +99,7 @@ the hard way:
    Intel-era. Adopting it as-is would have made every release DMG unmountable
    on the fleet's oldest, most floor-critical machines. Not wired in until
    this is resolved.
-3. **imac-2019 as an Intel build host** (issue #37): moving the `i386` slice
+3. **iMac19,1 as an Intel build host** (issue #37): moving the `i386` slice
    there looked like a free win ("no cross-compiler needed"), but its default
    clang SDK is Sequoia's, a dozen OS releases newer than the 10.4 deployment
    target -- nothing like the Lion minis, where "no isysroot" naturally
@@ -125,7 +125,7 @@ newer hardware, before trusting it near a release.
 
 Phase 2.2 enabled `APPLE_client_storage` for lightmap uploads: the driver keeps
 referencing `lm->data` instead of copying it. Safe on the synchronous PPC-era
-drivers it was measured on; on mini-sl (GeForce 9400, 10.6.8, asynchronous
+drivers it was measured on; on Macmini3,1 (GeForce 9400, 10.6.8, asynchronous
 driver) it broke two ways. (1) `R_BuildLightMap` rewrites `lm->data` in place
 while queued draws still DMA-read it — under multi-threaded GL that was the
 issue #30 SIGSEGV inside the driver's worker thread. (2) `GL_BuildLightmaps`
@@ -153,7 +153,7 @@ tooling needs a forceful tier.** Issue #30.
 
 ## 2026-08-23: benching an archived cvar silently re-configures the machine
 
-An A/B on decals pinned `+r_decals 0` on yosemite and mini-g4.
+An A/B on decals pinned `+r_decals 0` on PowerMac1,1 and PowerMac10,1.
 `Host_WriteConfiguration` (`host.c:386`) writes `id1/config.cfg` on every clean
 exit, so the engine archived `r_decals "0"` on both. No per-machine bundle
 config sets `r_decals` (zero hits across `scripts/bundle/*.cfg`, against 13
@@ -247,7 +247,7 @@ GL-2.0-class GPU in a fleet exercises code paths nothing else did. Gate on the
 renderer string, not the CPU or the slice. GL 1.x here is not a compromise.**
 ADR 0007.
 
-## 2026-05-29: `vid_bpp 32` hard-wedged mini-g4 (Radeon 9200)
+## 2026-05-29: `vid_bpp 32` hard-wedged PowerMac10,1 (Radeon 9200)
 
 A code-review "cheap win" (32bpp for a real stencil buffer, so `r_shadows` gets
 its self-intersection mask) wedged the whole OS during boot video-mode init on
@@ -269,7 +269,7 @@ that did not exist. The real cause was `r_lavaalpha 0.6` in the autoexec.
 **Lessons: check a bench delta against the autoexec diff before blaming code,
 verify by re-running with `id1/autoexec.cfg` removed. "Same code, same machine,
 same bench script" is not enough; the cvar set in effect is part of the bench.
-Yosemite needs frequent reboots during long bench cycles.** ADR 0009.
+PowerMac1,1 needs frequent reboots during long bench cycles.** ADR 0009.
 
 *If revisited:* the flat-array efrags pattern measured **neutral** on the G3
 under the confound (15.10 legacy vs 15.00 flat) and its true impact is unknown.
@@ -287,14 +287,14 @@ was −5.8%. Twelve rows were deleted from `results.csv` and the baseline re-run
 before the wrap commit, not just the most suspect ones. "Stale binary" is
 invisible to the bench scripts.** ADR 0009.
 
-*If revisited:* the mini-g4 demo3 1024 **+42%** / 640 **+46%** wins from round v7
+*If revisited:* the PowerMac10,1 demo3 1024 **+42%** / 640 **+46%** wins from round v7
 phase 1 (sky hoist) on the Radeon 9200's ATI driver are that round's headline.
 Confirm them in any future bisect.
 
 ## 2026-05-09: round v5 B5: the scalar dlight cast hoist. REVERT WAS WRONG
 
 Reverted on a reading that sat inside a 6%-wide historical noise cluster. A
-proper same-session A/B showed **+2.9%** on mini-g4 demo3 1024, and B5 was
+proper same-session A/B showed **+2.9%** on PowerMac10,1 demo3 1024, and B5 was
 re-applied.
 
 **Lesson, now load-bearing: never declare a regression without an
@@ -320,7 +320,7 @@ RGBA→BGRA byte swap on the source buffer plus a format-constant change at the
 effect; risk tagged medium; toggleable behind `-nobgra-static`.
 
 **What went wrong.** Reproducibly crashed **all four bench targets** during map
-load, G3 Panther / Rage 128, G4 Quicksilver / Radeon 9000 / Tiger, G4 mini /
+load, G3 Panther / Rage 128, G4 PowerMac3,5 / Radeon 9000 / Tiger, G4 mini /
 Radeon 9200 / Tiger, Lion x86_64 / GMA 950, with an identical signature:
 
 ```
@@ -375,7 +375,7 @@ plumbing.
    bug would have looked PowerPC-specific and the wrong fix could have shipped.
 
 **Cost.** Three engine crashes on the G3 (one needing a hard reboot), one each
-on Quicksilver, mini-g4 and Lion; about 90 minutes before reverting. Commits:
+on PowerMac3,5, PowerMac10,1 and Lion; about 90 minutes before reverting. Commits:
 `b186ae44` (original), `cea45842` (partial endian gate), then the full revert.
 
 ## Phase 1.1c: multitexture client-array conversion (reverted, `c00a07a7` era)

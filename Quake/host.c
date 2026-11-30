@@ -998,7 +998,7 @@ void Host_Init (void)
 		// AltiVec), so it must be checked FIRST via the QS_ARCH_PPC970
 		// build macro — otherwise it would fall into the ppc7400 branch.
 		// On top of that, hw.model sysctl picks a per-machine overlay
-		// (the fat binary's per-arch dispatch can't tell mini-intel
+		// (the fat binary's per-arch dispatch can't tell Macmini2,1
 		// GMA 950 from iMac19,1 Radeon Pro 580X — both are x86_64;
 		// nor among the three G4s). Each known machine gets its
 		// hand-tuned visual + resolution stack; unknown models fall
@@ -1036,12 +1036,12 @@ void Host_Init (void)
 
 			{
 				static const struct { const char *model; const char *cfg; } qs_machine_map[] = {
-					{ "PowerMac1,1",  "autoexec-yosemite"    },
-					{ "PowerMac3,1",  "autoexec-sawtooth"    },
-					{ "PowerMac3,5",  "autoexec-quicksilver" },
-					{ "PowerMac10,1", "autoexec-mini-g4"     },
-					{ "Macmini2,1",   "autoexec-mini-intel"  },
-					{ "iMac19,1",     "autoexec-imac-2019"   },
+					{ "PowerMac1,1",  "autoexec-powermac1-1" },
+					{ "PowerMac3,1",  "autoexec-powermac3-1" },
+					{ "PowerMac3,5",  "autoexec-powermac3-5" },
+					{ "PowerMac10,1", "autoexec-powermac10-1" },
+					{ "Macmini2,1",   "autoexec-macmini2-1" },
+					{ "iMac19,1",     "autoexec-imac19-1" },
 					// iMac G5 family (ppc970) -> native-res desktopfullscreen
 					// overlay. Without this a Finder launch falls back to the
 					// ppc970 baseline's 1024x768, which is a MODE SWITCH the
@@ -1051,18 +1051,18 @@ void Host_Init (void)
 					// original; 12,1 = 2005 iSight. NVIDIA-GPU G5s also get
 					// native res here (the GL 1.x gate is renderer-scoped, so
 					// they keep GLSL).
-					{ "PowerMac8,1",  "autoexec-imac-g5"     },
-					{ "PowerMac8,2",  "autoexec-imac-g5"     },
-					{ "PowerMac12,1", "autoexec-imac-g5"     },
+					{ "PowerMac8,1",  "autoexec-ppc970-native-res" },
+					{ "PowerMac8,2",  "autoexec-ppc970-native-res" },
+					{ "PowerMac12,1", "autoexec-ppc970-native-res" },
 					// iMac G4 "sunflower" family (ppc7400, GL 1.x non-R300, so
 					// no GLSL-hang risk) -> native-panel-res desktopfullscreen.
 					// Best-effort + UNTESTED on hardware (no iMac G4 in the
 					// fleet); a wrong/missing model id just falls back to the
 					// safe ppc7400 1024x768 baseline. 4,2 = 15" Flat Panel
 					// 2002; 6,1/6,3 = USB 2.0 15"/17"/20" 2003-04.
-					{ "PowerMac4,2",  "autoexec-imac-g4"     },
-					{ "PowerMac6,1",  "autoexec-imac-g4"     },
-					{ "PowerMac6,3",  "autoexec-imac-g4"     },
+					{ "PowerMac4,2",  "autoexec-ppc7400-native-res" },
+					{ "PowerMac6,1",  "autoexec-ppc7400-native-res" },
+					{ "PowerMac6,3",  "autoexec-ppc7400-native-res" },
 				};
 				char model[64];
 				size_t mlen = sizeof(model);
@@ -1082,7 +1082,7 @@ void Host_Init (void)
 					}
 				}
 
-				// mini-sl (Macmini3,1, GeForce 9400, Snow Leopard) has no
+				// Macmini3,1 (GeForce 9400, Snow Leopard) has no
 				// stable hw.model entry above: Early 2009 Mac minis shipped
 				// as Macmini3,1 with EITHER a lone GeForce 9400M or a
 				// switchable 9400M+320M pair, so the model string alone
@@ -1097,7 +1097,7 @@ void Host_Init (void)
 					const char *gl_renderer_str = NULL;
 					VID_GetGLStrings (NULL, &gl_renderer_str, NULL);
 					if (gl_renderer_str && strstr(gl_renderer_str, "GeForce 9400"))
-						QS_ExecConfigFromBundle ("autoexec-mini-sl");
+						QS_ExecConfigFromBundle ("autoexec-geforce9400");
 				}
 			}
 		}

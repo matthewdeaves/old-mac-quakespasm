@@ -3,23 +3,22 @@
 Host matrix and script list: `scripts/README.md`. Decisions: `docs/adr/`. This file holds only the gotchas neither covers.
 
 Build TARGET names (`g3`/`g4`/`g5`/`lion`) are chip family plus SDK, not
-machines. Machine names (`yosemite`, `yosemite-tiger`, `sawtooth`,
-`quicksilver`, `mini-g4`, `imac-g5`, `mini-intel`, `imac-2019`) are specific
-bench Macs. `deploy.sh` **always ships the fat binary**; `build.sh` exists as
+machines; fleet aliases name machines (`scripts/shared.sh fleet-hosts.sh`).
+`deploy.sh` **always ships the fat binary**; `build.sh` exists as
 `build-fat.sh`'s sub-step and for diagnosing a one-slice compile error.
 
 ## Per-script gotchas
 
-- **build.sh** flocks `<repo>/build/.build.lock` to serialise concurrent
-  g3/g4/g5 invocations. After any build, `scripts/macho-archs.sh build/quakespasm-<t>` must report
-  the right CPU subtype, anything else is the `.o` race (ADR 0004). It also
+- **build.sh** serialises by claiming the build host (the picker lock), so two
+  makes never share a remote tree. `scripts/ensure-subtype.sh` asserts and repairs the
+  PPC cpusubtype after every build (`macho-archs.sh` reads it back); it also
   stamps `QS_PORT_VERSION` (ADR 0004).
 - **deploy.sh / bench.sh** load the two autoexec layers from the bundle;
   `bench.sh` stages them as a temp `id1/autoexec.cfg` and passes
   `-noarchautoexec` to avoid double-apply. `EXTRA_CVARS="+cvar val"` runs as a
   stuffcmd after the autoexec, so it wins for a single-cvar A/B. ADR 0006.
-- **bench.sh** timeouts differ by machine: mini-intel 60 s, G4s 120 s, sawtooth
-  180 s (slower CPU), yosemite 240 s.
+- **bench.sh** timeouts come from `host-class.sh` per CPU class (G3 240 s,
+  G4 180 s, G5 110 s, Intel 60 s).
 - **make-dmg.sh** defaults to a reachable Tiger host and content-verifies the
   binaries inside the image against source. **deploy-dmg.sh / smoke-dmg.sh**
   install and production-launch it. They are buildhost's shared scripts
@@ -33,7 +32,7 @@ bench Macs. `deploy.sh` **always ships the fat binary**; `build.sh` exists as
 
 ## Host-side reboot recovery
 
-A fullscreen hard-kill on the G3 leaves Panther's display LUT corrupt (black screen, mouse moves, ssh alive) and Finder may be wedged. After `qsreboot-setup.sh` once per machine, `ssh <host> '~/bin/qsreboot.sh'` reboots at kernel level. Do not power-cycle before it has failed. Tier details: `docs/legacy-mac-hardware.md`, ADR 0007.
+A fullscreen hard-kill on the G3 leaves Panther's display LUT corrupt (black screen, mouse moves, ssh alive) and Finder may be wedged. Where the host already has the NOPASSWD sudoers entry, `ssh <host> 'sudo /sbin/reboot -q'` reboots at kernel level (Leopard's sudo has no `-n`). Do not power-cycle before it has failed. Details: `docs/legacy-mac-hardware.md`, ADR 0007.
 
 ## Shell traps
 
@@ -46,3 +45,9 @@ A fullscreen hard-kill on the G3 leaves Panther's display LUT corrupt (black scr
 `scripts/build-fat.sh` builds the fat app; `scripts/build.sh <target>` is the one-slice entry point.
 `scripts/deploy.sh <machine>` deploys; `scripts/smoke-dmg.sh <host>` checks the installed app.
 `scripts/bench.sh <machine> <demo> <WxH>` measures a timedemo. `scripts/shared.sh` selects the pinned shared tools.
+
+## Lock exports
+
+- **`BENCH_NO_LOCK=1`** is a local escape hatch some scripts honour to skip the claim, for debugging the picker itself; the shared picker does not read it. Never use it to get past a machine someone else is holding.
+- **A split acquire/release pair must export `BENCH_LOCK_CLAIM`.** Without it the picker can only match `user@host:repo`, which every session in this repo shares, so a sibling session's `--release` silently drops your lock. `--run` handles this itself; `build-fat.sh` and `build.sh` export it. Measured 2026-08-22.
+- **Guard a re-exec on WHICH host is held, not whether any is.** `pick-bench-host.sh --run` exports `RETRO_BENCH_LOCK` naming the claimed host, so `[ -z "${RETRO_BENCH_LOCK:-}" ]` means "inside ANY claim" and makes a script skip claiming a DIFFERENT machine. Compare against the target: `[ "${RETRO_BENCH_LOCK:-}" != "$TARGET" ]`. Ten scripts were wrong; fixed in 77b78a02.

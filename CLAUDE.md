@@ -4,9 +4,10 @@ One fat `Quakespasm.app` for PowerPC, Intel and Apple Silicon, from Mac OS X 10.
 
 ## Traps
 - Check `MISTAKES.md` before revisiting an optimisation; failed experiments live there and in its archive.
-- Export `BENCH_LOCK_CLAIM` for split acquire/release; a re-exec guard must check WHICH host is held (see docs/ticketing.md).
+- Export `BENCH_LOCK_CLAIM` for split acquire/release; a re-exec guard must check WHICH host is held (see docs/SCRIPT-CONTRACTS.md, Lock exports).
 - Start fleet games through shared `launch-game.sh` (see docs/LAUNCH.md, #80).
-- Public repo: never copy addresses, keys, tunnel tokens or `.env` content from build-host or retro-server-infra (see docs/ticketing.md).
+- Public repo: never copy addresses, keys, tunnel tokens or `.env` content from build-host or retro-server-infra, in code, docs or commit messages; naming a server release tag is fine, saying where it runs is not.
+- Issues: do not file or track GitHub issues or tickets. Fix obvious work in a commit or PR; record a fixed bug in BUGFIXES.md and a failed experiment in MISTAKES.md; anything that needs Matt (a decision, a device check, a real-hardware test) goes in the session's final report.
 - Keep both named commit-level CI workflows, `build-mac.yml` and `build-linux.yml`; they were deleted on 2026-08-28 (see docs/TESTS.md).
 
 ## Where to look
@@ -20,6 +21,5 @@ One fat `Quakespasm.app` for PowerPC, Intel and Apple Silicon, from Mac OS X 10.
 - Bench → `scripts/bench.sh`
 - Tests → `docs/TESTS.md`
 - Release → `docs/RELEASE.md`
-- Tickets → `docs/ticketing.md`
 - History → `BUGFIXES.md`, `MISTAKES.md`, `docs/archive/`
 - VM → `docs/qemu-loop.md`

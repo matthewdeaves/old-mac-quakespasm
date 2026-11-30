@@ -32,14 +32,14 @@ loaded through CFBundle by `QS_ExecConfigFromBundle` (`Quake/host.c:53`).**
 
    | `hw.model` | overlay |
    |---|---|
-   | `PowerMac1,1` | `autoexec-yosemite` |
-   | `PowerMac3,1` | `autoexec-sawtooth` |
-   | `PowerMac3,5` | `autoexec-quicksilver` |
-   | `PowerMac10,1` | `autoexec-mini-g4` |
-   | `Macmini2,1` | `autoexec-mini-intel` |
-   | `iMac19,1` | `autoexec-imac-2019` |
-   | `PowerMac8,1` / `8,2` / `12,1` | `autoexec-imac-g5` |
-   | `PowerMac4,2` / `6,1` / `6,3` | `autoexec-imac-g4` |
+   | `PowerMac1,1` | `autoexec-powermac1-1` |
+   | `PowerMac3,1` | `autoexec-powermac3-1` |
+   | `PowerMac3,5` | `autoexec-powermac3-5` |
+   | `PowerMac10,1` | `autoexec-powermac10-1` |
+   | `Macmini2,1` | `autoexec-macmini2-1` |
+   | `iMac19,1` | `autoexec-imac19-1` |
+   | `PowerMac8,1` / `8,2` / `12,1` | `autoexec-ppc970-native-res` |
+   | `PowerMac4,2` / `6,1` / `6,3` | `autoexec-ppc7400-native-res` |
 
    `PowerMac8,1`, `12,1` and the three iMac G4 models are baked in but have no
    hardware in the fleet: **untested**.
@@ -91,7 +91,7 @@ GPU, not by CPU.
 - `deploy.sh` ships a byte-for-byte identical bundle to every machine.
 - **`deploy.sh` does not seed `config.cfg`.** A cvar the engine saved during a
   test run persists on the target and silently changes the next launch, this
-  happened with `vid_bpp 32` on mini-g4 after a wedged session. Reset
+  happened with `vid_bpp 32` on G4 mini after a wedged session. Reset
   `config.cfg` explicitly when reverting a config change.
 - A cvar added to an autoexec is `CVAR_ARCHIVE` state that compounds across
   rounds, so **the cvar set in effect is part of every benchmark** (ADR 0009).

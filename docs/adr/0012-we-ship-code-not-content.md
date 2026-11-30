@@ -38,7 +38,7 @@ copy — and the arm64 orchestration workstation being usable as a full
 bench-lock host (`workstation` alias, old-mac-build-host#32) changes nothing
 here: it is provisioned the same way, a local path outside the repo, and
 this file needed no actual rule change, only this note making that explicit
-so the next session doesn't have to re-derive it. `imac-2019` and any other
+so the next session doesn't have to re-derive it. `2019 iMac` and any other
 bench machine follow the identical rule.
 
 ## Consequences

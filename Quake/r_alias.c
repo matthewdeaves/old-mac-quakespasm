@@ -82,12 +82,12 @@ static unsigned int alias_light_serial; // per scene, independent of map/frame r
 // Per-machine bench (2026-05-11 same-session A/B vs Round v8 wrap
 // baseline on demo3 1024×768):
 //
-//   sawtooth     (G4 AGP / GeForce2 MX)    +31.5%  (35.75 → 47.00)
-//   quicksilver  (G4 / Radeon 9000)        +38.1%  (61.05 → 84.30)
-//   mini-g4      (G4 mini / Radeon 9200)   +44.9%  (45.30 → 65.65)
-//   mini-intel   (Intel Lion / GMA 950)    +21.2%  (36.85 → 44.65)
-//   imac-2019    (Sequoia / Radeon Pro 580X) +16.0% (1314.90 → 1525.55)
-//   yosemite     (G3 B&W / Rage 128 / Panther)  -4.1%  (20.70 → 19.85)
+//   PowerMac3,1     (G4 AGP / GeForce2 MX)    +31.5%  (35.75 → 47.00)
+//   PowerMac3,5  (G4 / Radeon 9000)        +38.1%  (61.05 → 84.30)
+//   PowerMac10,1      (G4 mini / Radeon 9200)   +44.9%  (45.30 → 65.65)
+//   Macmini2,1   (Intel Lion / GMA 950)    +21.2%  (36.85 → 44.65)
+//   iMac19,1    (Sequoia / Radeon Pro 580X) +16.0% (1314.90 → 1525.55)
+//   PowerMac1,1     (G3 B&W / Rage 128 / Panther)  -4.1%  (20.70 → 19.85)
 //
 // G3 alone regresses. Two contributing factors: gcc 4.0.1 on the 10.3.9
 // SDK doesn't reliably inline the static-inline cache helpers, so each
@@ -95,7 +95,7 @@ static unsigned int alias_light_serial; // per scene, independent of map/frame r
 // driver dispatch profile is different enough that the saved redundant-
 // call overhead doesn't recover the per-call check cost. The cache is
 // runtime-toggled via the gl_aliasstate_cache cvar (default 1); the
-// yosemite autoexec sets it to 0.
+// PowerMac1,1 autoexec sets it to 0.
 //
 // The cache is compiled out of the G3 slice — see QS_DISABLE_ALIAS_STATE_CACHE
 // gate below. On other slices it's runtime-toggleable via the

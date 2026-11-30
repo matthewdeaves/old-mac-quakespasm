@@ -12,7 +12,7 @@ Common to g3/g4/g5: `-isysroot /Developer/SDKs/MacOSX10.3.9.sdk -mmacosx-version
 - **g3** `-mcpu=750`
 - **g4** `-mcpu=7400 -faltivec -maltivec -mabi=altivec -mtune=7450 -isystem /usr/lib/gcc/powerpc-apple-darwin10/4.0.1/include`
 - **g5** `-mcpu=970 -faltivec -maltivec -mabi=altivec -DQS_ARCH_PPC970` plus the g4 `-isystem`
-- **lion** `-arch x86_64 -mmacosx-version-min=10.6 -O3 -Qunused-arguments`, no `-isysroot`. `LTO=1` opts into `-flto`, which measures nothing.
+- **lion** `-arch x86_64 -mmacosx-version-min=10.6 -O3 -Qunused-arguments`, no `-isysroot`.
 - **i386** `-arch i386 -mmacosx-version-min=10.4 -O3 -Qunused-arguments`, for Core Solo/Duo Macs with no 64-bit mode.
 - **arm64** `-arch arm64 -mmacosx-version-min=11.0 -O2`. `build.sh` refuses it; `scripts/build-arm64.sh` builds it on the Apple Silicon Mac. Only slice on SDL2 (ADR 0003).
 

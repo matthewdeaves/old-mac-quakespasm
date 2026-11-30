@@ -3,6 +3,20 @@ name: Linux
 on: [push, pull_request]
 
 jobs:
+  checks:
+    name: Shell lint and tests
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: shellcheck
+      run: shellcheck -S warning scripts/*.sh tests/*.sh
+    - name: Tests without hardware
+      run: |
+        sh tests/test-macho-archs.sh
+        bash tests/test-machine-cfgs.sh
+        bash tests/test-deploy-stage.sh
+        python3 tests/perf-reuse-check.py
+
   build-linux:
     name: Build Linux
     runs-on: ubuntu-latest

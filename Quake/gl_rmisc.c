@@ -283,7 +283,7 @@ void R_Init (void)
 	// PPC port -- Round v7 phase 6: -nodgp-water-hoist falls back to
 	// the per-poly glEnableClientState toggles in DrawWaterPoly. Used
 	// to A/B the hoist's contribution. Affects oldwater hosts only
-	// (yosemite, sawtooth, mini-intel; quicksilver/mini-g4/imac-2019
+	// (PowerMac1,1, PowerMac3,1, Macmini2,1; PowerMac3,5/PowerMac10,1/iMac19,1
 	// take the GLSL r_world_program path which is unaffected).
 	{
 		extern qboolean water_hoist_disabled;

@@ -67,11 +67,11 @@ a known-safe GPU, e.g. a GeForce-equipped Power Mac G5 tower.
 default) gives a 16-bit z-buffer and **0 stencil bits**, so `r_shadows`' stencil
 self-intersection mask never runs (`gl_rmain.c:1081`, `if (gl_stencilbits)`) and
 shadows render the doubled-alpha way; `vid_bpp 32` gives 24-bit depth and 8-bit
-stencil. Shipped 32 on **quicksilver** (Radeon 9000, verified stable over ~7
-launches, about 3% cost, holds the 60 fps floor) and **imac-2019** (Radeon Pro
+stencil. Shipped 32 on **PowerMac3,5** (Radeon 9000, verified stable over ~7
+launches, about 3% cost, holds the 60 fps floor) and **2019 iMac** (Radeon Pro
 580X; a 2004-era driver wedge does not apply, but the machine was offline so it
-ships unverified). **Not** on mini-g4, and not on the fillrate-bound G3,
-sawtooth or mini-intel.
+ships unverified). **Not** on G4 mini, and not on the fillrate-bound G3,
+PowerMac3,1 or Lion mini.
 
 ## Evidence and root causes
 
@@ -89,7 +89,7 @@ and likely slower. No meaningful fps or visuals are left on the table.
 
 **G3 resolution switch.** The proximate cause was a config bug, not the user:
 `autoexec-ppc750.cfg` set `vid_width 1024` *and* called `vid_restart`, while
-`autoexec-yosemite.cfg` set `vid_width 800` with *no* `vid_restart`. The overlay
+`autoexec-powermac1-1.cfg` set `vid_width 800` with *no* `vid_restart`. The overlay
 runs after the baseline, so its 800×600 landed only in the cvars and the engine
 actually ran at 1024×768. The user saw the wrong resolution, opened the video
 menu and selected 800×600, and that live switch crashed the driver. Fixed in two
@@ -99,9 +99,9 @@ ADR 0006 on one authoritative layer per boot resolution.
 
 **Radeon 9200.** Ambiguous between the 32bpp mode itself and the *extra* boot
 `vid_restart` the machine config added on top of the one the ppc7400 baseline
-already does. Quicksilver (Radeon 9000) ran the identical path through ~7
+already does. PowerMac3,5 (Radeon 9000) ran the identical path through ~7
 launches with a clean +stencil, 24-bit-depth result, so the binary and the
-config pattern are fine and this is 9200-driver-specific. On retest mini-g4 ran
+config pattern are fine and this is 9200-driver-specific. On retest G4 mini ran
 demo2 and demo1 fine at 24-bit z, and with `config.cfg` forced back to 16 its
 depth negotiation came back **inconsistent between launches** (demo1 run 1 =
 16-bit z, run 2 = 24-bit, same config). The wedge is intermittent, which is
@@ -119,14 +119,14 @@ Read the **"(N-bit z-buffer)"** field in the Video mode log line, not the `xNN`:
   up and `sudo /sbin/reboot` recovers. Iterate windowed, or native-same-mode,
   only.
 - **Leopard's `sudo` has no `-n` flag** (`sudo: illegal option -n`), so
-  `qsreboot.sh`'s Tier-1 `sudo -n /sbin/reboot` silently fails on 10.5. Use
+  `sudo -n /sbin/reboot` silently fails on 10.5. Use
   plain `sudo /sbin/reboot`; the NOPASSWD entry still works.
 - **Never hard-KILL the engine in fullscreen** on the G3 or the G5. A hard KILL
   wedges the Rage 128 and hangs the R300. Send SIGTERM, allow a grace period,
   then `killall -KILL quakespasm`. `pkill` does not exist on Tiger or Panther.
-  Recovery is `ssh <host> '~/bin/qsreboot.sh'`, which issues a kernel-level
+  Recovery is `ssh <host> 'sudo /sbin/reboot -q'`, a kernel-level
   reboot through a wedged Finder or a corrupt Rage 128 LUT; power-cycle only
-  after `qsreboot.sh` has been verified failed.
+  after it has been verified failed.
 - The first GL-2.0-class GPU in an old-Mac fleet exercises code paths nothing
   else did. **A GPU that advertises GL2 on an old Mac driver is a trap.**
 - Anything that adds a boot `vid_restart` on a PowerPC machine needs

@@ -48,7 +48,7 @@ Ironwail [`GL_PackLitSurfaces`](https://github.com/andrei-drexler/ironwail/blob/
 
 ### 4. `r_lerplightstyles` smooth lightstyle interpolation (small effort: visual upgrade)
 
-[`gl_rlight.c:37`](https://github.com/andrei-drexler/ironwail/blob/master/Quake/gl_rlight.c#L37) lerps between consecutive lightstyle samples each frame instead of stepping at 10 Hz. Has a "skip if `abs(n-k) >= 12`" guard so e1m1's flickering torch doesn't smear into a slow pulse. This costs a tiny bit more lightmap-rebuild work (any non-static surface gets re-uploaded every frame, not every 100 ms), on G3 we'd want this gated to `default 0` because the GPU-side dlight pass is the bottleneck, and on G4 we'd want it default-off in `autoexec-sawtooth.cfg` (GeForce2 MX has no shaders, every dlight pass is a full re-blend) but possibly on for `quicksilver` / `mini-g4` where Radeon 9000/9200 has fragment-shader-class fillrate to spare. Plan: copy `R_AnimateLight` body, add `r_lerplightstyles` cvar with `default 0` engine-wide, set to `1` in the per-machine autoexec for the targets where it benches neutral. Honest fps: -0.5% to -1% G4 on dlight-heavy demos as a worst case; neutral on quicksilver/mini-g4 if the existing `r_dynamic_distance` is already trimming the pass.
+[`gl_rlight.c:37`](https://github.com/andrei-drexler/ironwail/blob/master/Quake/gl_rlight.c#L37) lerps between consecutive lightstyle samples each frame instead of stepping at 10 Hz. Has a "skip if `abs(n-k) >= 12`" guard so e1m1's flickering torch doesn't smear into a slow pulse. This costs a tiny bit more lightmap-rebuild work (any non-static surface gets re-uploaded every frame, not every 100 ms), on G3 we'd want this gated to `default 0` because the GPU-side dlight pass is the bottleneck, and on G4 we'd want it default-off in `autoexec-PowerMac3,1.cfg` (GeForce2 MX has no shaders, every dlight pass is a full re-blend) but possibly on for `PowerMac3,5` / `PowerMac10,1` where Radeon 9000/9200 has fragment-shader-class fillrate to spare. Plan: copy `R_AnimateLight` body, add `r_lerplightstyles` cvar with `default 0` engine-wide, set to `1` in the per-machine autoexec for the targets where it benches neutral. Honest fps: -0.5% to -1% G4 on dlight-heavy demos as a worst case; neutral on PowerMac3,5/PowerMac10,1 if the existing `r_dynamic_distance` is already trimming the pass.
 
 ### 5. (Optional) CPU-side alias batch coalescing (medium effort)
 
@@ -56,11 +56,11 @@ Ironwail [`R_SortEntities`](https://github.com/andrei-drexler/ironwail/blob/mast
 
 ## Disqualified techniques
 
-- **Bindless textures**, requires `ARB_bindless_texture`; not exposed on Rage 128 / GeForce2 MX / Radeon 9000-9200 / GMA 950, and our 10.7-SDK Lion binary on iMac-2019 still links fixed-function paths.
+- **Bindless textures**, requires `ARB_bindless_texture`; not exposed on Rage 128 / GeForce2 MX / Radeon 9000-9200 / GMA 950, and our 10.7-SDK Lion binary on iMac19,1 still links fixed-function paths.
 - **Multi-draw-indirect**, `glMultiDrawElementsIndirect` is GL 4.3+; none of our targets have it.
 - **Compute-shader frustum/PVS culling**, GL 4.3+ compute; same story. Our R_CullBox/R_MarkLeaves stays CPU-side.
 - **GPU-driven dynamic light cluster pass**, same GL 4.3+ blocker. We already have `r_dynamic_distance` (Round v5 B1) doing the equivalent CPU triage.
-- **Persistent-mapped buffer ringbuffer**, needs `ARB_buffer_storage` (GL 4.4); on PPC we use `APPLE_vertex_array_range` for the same purpose, on Lion/iMac-2019 we use orphan-and-respecify.
+- **Persistent-mapped buffer ringbuffer**, needs `ARB_buffer_storage` (GL 4.4); on PPC we use `APPLE_vertex_array_range` for the same purpose, on Lion/iMac19,1 we use orphan-and-respecify.
 - **OIT (order-independent transparency) via per-pixel linked lists**, needs SSBO + image-load-store (GL 4.2+).
 - **`gl_softemu` palettization with dithering**, fragment shader; could be done CPU-side as a postprocess, but at ≥640×480 the per-pixel cost would tank G3/G4 framerates. Skip.
 - **Real-time particle vertex generation in vertex shader (`particles[oit][dither]` program)**, GLSL only; our particle path stays CPU-side billboard generation.

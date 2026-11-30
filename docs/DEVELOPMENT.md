@@ -23,9 +23,9 @@ Each mini hosts this port and the Quake II sister port at once. Isolation:
 
 | Resource | QuakeSpasm | Q2 |
 |---|---|---|
-| Source rsync target | `mini-intel:oldmac/quakespasm/src/` | `mini-intel:oldmac/quake2/` |
-| `make` cwd | `mini-intel:oldmac/quakespasm/src/Quake/` | `mini-intel:oldmac/quake2/` |
-| Local flock | `<repo>/build/.build.lock` | `<repo>/build/.build.lock` |
+| Source rsync target | `<build host>:oldmac/quakespasm/src/` | `<build host>:oldmac/quake2/` |
+| `make` cwd | `<build host>:oldmac/quakespasm/src/Quake/` | `<build host>:oldmac/quake2/` |
+| Build-host claim | `pick-build-host.sh` lock (per host) | same |
 | Local build outputs | `<repo>/build/quakespasm-*` | `<repo>/build/q2-*` |
 
 Shared read-only: `/Developer/SDKs/{MacOSX10.3.9,MacOSX10.4u,MacOSX10.5}.sdk`,
@@ -36,8 +36,8 @@ faster than 2× concurrent on a 2-core Core 2 Duo. Host arbitration across repos
 is `pick-build-host.sh` (ADR 0005), run via `scripts/shared.sh pick-build-host.sh`
 (#68).
 
-Tell-tale of accidental conflation: `build.sh` ever rsyncing to `mini-intel:~/`
-or `mini-intel:quake2/` overwrites Q2. It hard-codes `mini-intel:quakespasm/`;
+Tell-tale of accidental conflation: `build.sh` ever rsyncing to `<build host>:~/`
+or `<build host>:quake2/` overwrites Q2. It hard-codes `<build host>:quakespasm/`;
 never rely on a relative or env-derived path.
 
 ## Shared fleet scripts (build-host#105 pin, #68)

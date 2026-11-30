@@ -345,7 +345,7 @@ static const qssection_t qs_sections[] = {
     // of where it was actually installed. gArgv[0] then points INTO that
     // container, so the chdir below lands there too, id1/ isn't beside it,
     // and the engine Sys_Errors out within seconds of an entirely ordinary
-    // double-click. Reproduced on imac-2019 (Sequoia): a Finder-duplicated,
+    // double-click. Reproduced on iMac19,1 (Sequoia): a Finder-duplicated,
     // quarantined copy of the app launched from
     // /private/var/folders/.../AppTranslocation/... and the process was gone
     // inside 3s; the identical copy with quarantine cleared launched and ran.
@@ -415,12 +415,12 @@ static const qssection_t qs_sections[] = {
 // sysctl hw.model -> per-machine autoexec basename (mirror of Quake/host.c).
 - (NSString *)machineConfigName {
     static const struct { const char *model; const char *cfg; } map[] = {
-        {"PowerMac1,1","autoexec-yosemite"},   {"PowerMac3,1","autoexec-sawtooth"},
-        {"PowerMac3,5","autoexec-quicksilver"},{"PowerMac10,1","autoexec-mini-g4"},
-        {"Macmini2,1","autoexec-mini-intel"},  {"iMac19,1","autoexec-imac-2019"},
-        {"PowerMac8,1","autoexec-imac-g5"},    {"PowerMac8,2","autoexec-imac-g5"},
-        {"PowerMac12,1","autoexec-imac-g5"},   {"PowerMac4,2","autoexec-imac-g4"},
-        {"PowerMac6,1","autoexec-imac-g4"},    {"PowerMac6,3","autoexec-imac-g4"},
+        {"PowerMac1,1","autoexec-powermac1-1"},   {"PowerMac3,1","autoexec-powermac3-1"},
+        {"PowerMac3,5","autoexec-powermac3-5"},{"PowerMac10,1","autoexec-powermac10-1"},
+        {"Macmini2,1","autoexec-macmini2-1"},  {"iMac19,1","autoexec-imac19-1"},
+        {"PowerMac8,1","autoexec-ppc970-native-res"},    {"PowerMac8,2","autoexec-ppc970-native-res"},
+        {"PowerMac12,1","autoexec-ppc970-native-res"},   {"PowerMac4,2","autoexec-ppc7400-native-res"},
+        {"PowerMac6,1","autoexec-ppc7400-native-res"},    {"PowerMac6,3","autoexec-ppc7400-native-res"},
     };
     char model[64];
     size_t mlen, i;

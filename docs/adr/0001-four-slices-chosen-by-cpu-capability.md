@@ -79,8 +79,8 @@ never machine identity.
 
 ## Alternatives rejected
 
-**A slice per machine.** Three G4 machines (sawtooth 7400, quicksilver 7450,
-mini-g4 7447A) share `ppc7400`; the 7450 and 7447A run 7400-baseline code
+**A slice per machine.** Three G4 machines (PowerMac3,1 7400, PowerMac3,5 7450,
+G4 mini 7447A) share `ppc7400`; the 7450 and 7447A run 7400-baseline code
 happily. Two Intel machines share `x86_64`. Machine differences are config, not
 code.
 

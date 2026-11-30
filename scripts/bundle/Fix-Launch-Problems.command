@@ -13,7 +13,7 @@
 # clear-launch-quarantine.sh: a hidden ".fix-support/" helper does not
 # survive a real user's drag of only the visible "Quakespasm" folder items
 # (Finder hides dotfiles by default) -- same failure alephone hit live on
-# imac-2019, 2026-09-02: "No such file or directory" because the hidden
+# 2019 iMac, 2026-09-02: "No such file or directory" because the hidden
 # helper never came along. Inlining the logic removes that failure mode.
 #
 # Lives INSIDE the "Quakespasm" folder, next to Quakespasm.app, not beside

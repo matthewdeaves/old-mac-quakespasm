@@ -2,7 +2,7 @@
 
 Recorded decision: All four slices cross-compile on a claimed Intel Lion mini.
 Record status: accepted. Date: 2026-08-20.
-Sections: Context, Decision, Alternatives rejected, Amendment, 2026-08-28: i386 may also build on imac-2019, Consequences.
+Sections: Context, Decision, Alternatives rejected, Amendment, 2026-08-28: i386 on a 2019 iMac (superseded), Consequences.
 
 Date: 2026-08-20
 Status: accepted
@@ -23,8 +23,8 @@ tools cannot write old ones, and that decides where each step runs.
   fail to mount on Panther. A Tiger-built UDZO mounts on Panther and on
   everything newer.
 
-Two identical Intel minis exist, `mini-intel` (10.188.1.190) and `mini-intel2`
-(10.188.1.164): same Macmini2,1, 10.7.5, identical toolchain. Several
+Two identical Intel minis exist, `Lion mini` and `headless Lion mini`:
+same Macmini2,1, 10.7.5, identical toolchain. Several
 repositories and agents may want one at once, this port shares the minis with
 the Quake II and Quake III sister projects.
 
@@ -44,17 +44,17 @@ targets only.**
   outside the mechanism entirely. The per-checkout flock is kept as well, for
   same-repo races.
 - **Within one host, tenants are isolated by path**: this port rsyncs to
-  `mini-intel:quakespasm/` and makes in `quakespasm/Quake/`, with local
+  `Lion mini:quakespasm/` and makes in `quakespasm/Quake/`, with local
   artifacts under `~/quakespasm/build/` behind `~/quakespasm/build/.build.lock`;
-  Q2 uses `mini-intel:quake2/` and `~/quake2/build/`. `build.sh` hard-codes the
+  Q2 uses `Lion mini:quake2/` and `~/quake2/build/`. `build.sh` hard-codes the
   destination, never rely on a relative or env-derived path, because
-  `build.sh` rsyncing to `mini-intel:~/` or `mini-intel:quake2/` overwrites Q2.
+  `build.sh` rsyncing to `Lion mini:~/` or `Lion mini:quake2/` overwrites Q2.
 - **`/Developer/SDKs/{MacOSX10.3.9,MacOSX10.4u,MacOSX10.5}.sdk` and
   `/usr/bin/{gcc-4.0,clang}` are shared read-only. Never modify them.**
   Reinstalling Xcode 3.2.6 plus 2.5 from `prereqs/` is multi-hour recovery, and
   Q2 depends on the same install.
 - **`scripts/make-dmg.sh` defaults `DMG_HOST` to the first reachable Tiger box**
-  (mini-g4, then quicksilver, then sawtooth) and never the G3. The binary is
+  (G4 mini, then PowerMac3,5, then PowerMac3,1) and never the G3. The binary is
   still built on Lion; only the `hdiutil` step moved.
 - **The image is content-verified, not just `hdiutil verify`.** After building,
   `make-dmg.sh` mounts the finished image and md5s the 12 shipped code artifacts
@@ -70,7 +70,7 @@ targets only.**
 
 ## Alternatives rejected
 
-**Package on the 1999 Panther G3 (`yosemite`).** Rejected on evidence. On
+**Package on the 1999 Panther G3 (`PowerMac1,1`).** Rejected on evidence. On
 2026-05-31 a single byte flipped during that G3's `hdiutil` read → zlib → write
 and shipped a corrupt `ppc7400` slice in the Quake II sister port's DMG: a
 register-save `stw r31,...` (`0x93e1fffc`) became `0xe7e1fffc`, an illegal
@@ -82,7 +82,7 @@ prime suspect is the non-ECC RAM and 25-year-old disk on that G3. Our
 the same latent risk. The already-published v1.8 DMG was re-verified afterwards:
 all 12 artifacts byte-identical to source, so it had dodged the corruption by
 luck. It was then rebuilt through the hardened pipeline and smoke-tested on four
-machines (G3 800×600, mini-g4 1024×768, iMac G5 1440×900 native, mini-intel
+machines (G3 800×600, G4 mini 1024×768, iMac G5 1440×900 native, Lion mini
 1024×768), all rendering demo1 to completion with no crash.
 
 **Package on Lion, where the build already is.** It produces an image a G3
@@ -102,28 +102,16 @@ planning estimate of the LLVM 3.0–3.1 era. `-fprofile-instr-generate` is
 *silently accepted* but emits no instrumentation and no `*.profraw` ever
 appears; IR-PGO landed in LLVM 3.4+. `-flto` does work and produces a valid
 binary, and measured nothing: Lion demo1 1024×768, 3 runs, 96.65 fps without vs
-96.85 fps with, a +0.2 fps delta inside a 0.8 fps within-run spread. Kept as an
-`LTO=1` opt-in on `build.sh lion`, default off. **Do not redo this on Lion's
+96.85 fps with, a +0.2 fps delta inside a 0.8 fps within-run spread. Not kept: no
+LTO knob exists. **Do not redo this on Lion's
 clang.** Reopen only if the Lion box is ever replaced by one with LLVM 3.4+ (for
 IR-PGO) or LLVM 7+ (for worthwhile LTO). Intel gains have to come from
 source-level changes.
 
-## Amendment, 2026-08-28: i386 may also build on imac-2019
+## Amendment, 2026-08-28: i386 may also build on a 2019 iMac (superseded)
 
-User directive: use imac-2019 (6-core i5, faster than the aging Lion minis)
-for build work where it's actually safe. The `i386` slice qualifies: unlike
-`lion`/x86_64 (which relies on running natively on a Lion-class OS, no
-portable SDK exists to pin elsewhere and none was tried), `i386` already had
-a real `MacOSX10.4u.sdk` staged on imac-2019 for the PPC cross-compiler
-effort (#37). `build.sh`'s i386 case now pins `-isysroot` at it explicitly
-when `LION=imac-2019`, verified via `otool -l`/`lipo -detailed_info` before
-trusting it (correct `i386` architecture, `LC_VERSION_MIN_MACOSX` 10.4) --
-not assumed from "no cross-compiler needed" (see MISTAKES.md, 2026-08-28,
-for why that assumption isn't automatically safe). `build-fat.sh` claims
-imac-2019 for this one sub-build only, falling back to the same host as
-everything else if it's unavailable. The other three PowerPC slices and
-`lion` are unchanged: still one claimed Lion mini, still the SDKs this ADR
-already names.
+Superseded: the iMac build path was removed. Every slice builds on one claimed
+Lion mini (`scripts/claim-build-host.sh`); the SDKs are the ones this ADR names.
 
 ## Consequences
 

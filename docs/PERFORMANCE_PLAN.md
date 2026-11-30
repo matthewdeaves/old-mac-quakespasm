@@ -119,7 +119,7 @@ dynamic lighting follows static/lightstyle work rather than being bundled into i
 
 ## 0. Prepare the experiment
 
-- [ ] Read current hardware and ticketing/locking rules, build/deploy contracts,
+- [ ] Read current hardware and locking rules, build/deploy contracts,
   `MISTAKES.md`, and applicable ADRs before operating the machines.
 - [ ] Discover the available machines and claim shared resources using the
   repository's established process. Check the G5 OS against the shipped slice's

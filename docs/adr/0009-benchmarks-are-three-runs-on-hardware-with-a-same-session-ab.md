@@ -11,7 +11,7 @@ Status: accepted
 
 Every performance claim in this port is about a specific driver on specific
 1999–2007 hardware. There is no way to model it; it has to be measured where it
-runs. And the machines drift: yosemite reads about 5 fps slower on some days
+runs. And the machines drift: PowerMac1,1 reads about 5 fps slower on some days
 than others in the same configuration, and several mid-session benches have read
 anywhere between 14.4 and 20.6 fps for the same effective config until the
 machine was rebooted. That drift is wide enough to swallow a real signal.
@@ -59,13 +59,13 @@ up to `results.csv.bak.<ts>`.
 ## Evidence: three verdicts that were wrong
 
 **A "code regression" that was a config change (rounds v9 and v10).** The v9
-wrap grid showed catastrophic demo3 regressions on every machine, yosemite
-−24.5%, sawtooth −23.3%, quicksilver −28.6%, mini-g4 −32.9%, mini-intel −18.0%,
+wrap grid showed catastrophic demo3 regressions on every machine, PowerMac1,1
+−24.5%, PowerMac3,1 −23.3%, PowerMac3,5 −28.6%, G4 mini −32.9%, Lion mini −18.0%,
 plus demo1 −15% on the iMac. v9's only landed item was the Ironwail flat-array
 efrags pattern (`6f3976f8`), which was reverted at `13b6876a` on the strength of
 "bench shows demo3 regression on every machine". v10 take 2 (flat efrags plus
 per-leaf cull) was then implemented to fix that regression, and bisected to
-15.00 fps flat vs 15.10 fps `-noflatefrags` on yosemite demo3 1024, the same
+15.00 fps flat vs 15.10 fps `-noflatefrags` on PowerMac1,1 demo3 1024, the same
 number. There was nothing in v9 to fix. **The real cause was an autoexec
 change**: today's rebuild of the same code at `f2df151d` benched 14.45 fps with
 the current autoexec and 19.45 fps with `id1/autoexec.cfg` renamed away.
@@ -76,9 +76,9 @@ not know whether it would have been a small win without the confound.
 by running with `id1/autoexec.cfg` removed.*
 
 **A "−30% regression" that was a stale binary (round v6).** The v6 wrap grid
-appended mini-g4 rows tagged with the wrap commit `5cbcf785` while a stale
+appended G4 mini rows tagged with the wrap commit `5cbcf785` while a stale
 pre-watervis binary was still deployed on the machine. Round v7 then showed
-mini-g4 demo1 1024 falling from "72.20 baseline" to 50.30. Bisect: checking out
+G4 mini demo1 1024 falling from "72.20 baseline" to 50.30. Bisect: checking out
 `5cbcf785`, rebuilding and re-deploying gave **53.40 fps**, not 72.20, so v7's
 50.30 was really **−5.8%**. The 12 stale rows were deleted from
 `results.csv` and a correct v6 baseline re-run. Cross-validation should have
@@ -91,10 +91,10 @@ wrap commit. "Stale binary" is invisible to the bench scripts.*
 reverted after a G4-mini reading of 65.00 fps landed inside a historical
 65.20–69.30 cluster and was read as neutral. That cluster spans about 6% of
 noise, wide enough to hide a +3% real signal. A proper same-session A/B, both
-binaries deployed back-to-back on a warm mini-g4, 5 runs per cell, md5-verified
+binaries deployed back-to-back on a warm G4 mini, 5 runs per cell, md5-verified
 on the target, spread under 0.2 fps within each phase: demo3 1024
 **65.10 → 67.00, +2.9%**; demo3 640 **115.50 → 116.50, +0.9%**. The revert was
-wrong and B5 was re-applied. (Its *other* target, quicksilver vs mini-g4, is the
+wrong and B5 was re-applied. (Its *other* target, PowerMac3,5 vs G4 mini, is the
 split result in ADR 0008.)
 
 ## Consequences
@@ -111,7 +111,7 @@ split result in ADR 0008.)
   contention produced a wrong G3 reading, 14.7 vs 23.1 fps for the same binary.
   Use `parallel-bench.sh` for the concurrent matrix, or serial `bench.sh`.
   Parallel *bench* legs are fine; parallel *builds* are not (ADR 0004).
-- **Yosemite needs frequent reboots during long bench cycles.**
+- **PowerMac1,1 needs frequent reboots during long bench cycles.**
 - **The bench grid measures the `deploy.sh`-installed binary and never the
   DMG.** Test that separately (ADR 0005).
 - **Smoke-bench every target before committing, even for a change tagged

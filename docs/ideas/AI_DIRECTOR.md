@@ -232,7 +232,7 @@ boss(base_type, hp_mult, name)       setpiece
 
 The applier enforces a hard spawn budget so the model can't drop 200 Shamblers
 and tank a G3 to 4 fps. Make that budget a function of **measured framerate
-headroom**: small on Sawtooth, large on the iMac 2019. The DM *literally
+headroom**: small on PowerMac3,1, large on the iMac 2019. The DM *literally
 cannot exceed the machine's playability floor*, the same per-machine gating
 pattern the project already uses, applied to encounter density.
 

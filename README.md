@@ -19,20 +19,20 @@ QuakeSpasm as one fat binary for PowerPC, Intel and Apple Silicon Macs. At boot 
 reads the machine model (`sysctl hw.model`) and loads per-machine settings.
 
 <p align="center">
-  <img src="docs/screenshots/sawtooth_spasm0010.webp" width="24%" alt="Sawtooth G4 / GeForce2 MX" />
-  <img src="docs/screenshots/quicksilver_spasm0040.webp" width="24%" alt="Quicksilver G4 / Radeon 9000" />
-  <img src="docs/screenshots/mini-intel_spasm0070.webp" width="24%" alt="Mac mini Intel / GMA 950" />
-  <img src="docs/screenshots/imac-2019_spasm0010.webp" width="24%" alt="iMac 27&quot; 2019 / Radeon Pro 580X" />
+  <img src="docs/screenshots/powermac3-1_spasm0010.webp" width="24%" alt="PowerMac3,1 G4 / GeForce2 MX" />
+  <img src="docs/screenshots/powermac3-5_spasm0040.webp" width="24%" alt="PowerMac3,5 G4 / Radeon 9000" />
+  <img src="docs/screenshots/macmini2-1_spasm0070.webp" width="24%" alt="Mac mini Intel / GMA 950" />
+  <img src="docs/screenshots/imac19-1_spasm0010.webp" width="24%" alt="iMac 27&quot; 2019 / Radeon Pro 580X" />
 </p>
 
 ## Tested machines
 
 | Machine | CPU | GPU | OS | Default res |
 |---|---|---|---|---:|
-| **Yosemite** (PowerMac1,1 B&W G3, 1999) | 449 MHz PPC 750 | ATI Rage 128 16 MB | 10.3.9 Panther | 800×600 |
-| **Yosemite on Tiger** (same Mac, 2nd partition) | 449 MHz PPC 750 | ATI Rage 128 16 MB | 10.4.11 Tiger | 800×600 |
-| **Sawtooth** (PowerMac3,1 G4 AGP, 1999) | 500 MHz PPC 7400 | NVIDIA GeForce2 MX 32 MB | 10.4.11 Tiger | 1024×768 |
-| **Quicksilver** (PowerMac3,5, 2001) | 733 MHz PPC 7450 | ATI Radeon 9000 Pro 64 MB | 10.4.11 Tiger | 1024×768 |
+| **PowerMac1,1** (PowerMac1,1 B&W G3, 1999) | 449 MHz PPC 750 | ATI Rage 128 16 MB | 10.3.9 Panther | 800×600 |
+| **PowerMac1,1 on Tiger** (same Mac, 2nd partition) | 449 MHz PPC 750 | ATI Rage 128 16 MB | 10.4.11 Tiger | 800×600 |
+| **PowerMac3,1** (PowerMac3,1 G4 AGP, 1999) | 500 MHz PPC 7400 | NVIDIA GeForce2 MX 32 MB | 10.4.11 Tiger | 1024×768 |
+| **PowerMac3,5** (PowerMac3,5, 2001) | 733 MHz PPC 7450 | ATI Radeon 9000 Pro 64 MB | 10.4.11 Tiger | 1024×768 |
 | **Mac mini G4** (PowerMac10,1, 2005) | 1.25 GHz PPC 7447A | ATI Radeon 9200 32 MB | 10.4.11 Tiger | 1024×768 |
 | **iMac G5** (PowerMac8,2, 2005) | 2.0 GHz PPC 970 | ATI Radeon 9600 128 MB | 10.5.8 Leopard | 1440×900 (native) |
 | **Mac mini** (Macmini3,1, 2009) | 2.26 GHz Core 2 Duo | NVIDIA GeForce 9400 256 MB | 10.6.8 Snow Leopard | 1024×768 |
@@ -71,14 +71,14 @@ run on hardware** (no such machine in the fleet).
 
 | Machine | 1024×768 | 640×480 |
 |---|---:|---:|
-| Yosemite (G3 / Panther / Rage 128) | 17.2 | 33.6 |
-| Yosemite (G3 / Tiger / Rage 128) | 15.9 | 32.5 |
-| Quicksilver (G4 / Radeon 9000) | 63.6 | 71.2 |
+| PowerMac1,1 (G3 / Panther / Rage 128) | 17.2 | 33.6 |
+| PowerMac1,1 (G3 / Tiger / Rage 128) | 15.9 | 32.5 |
+| PowerMac3,5 (G4 / Radeon 9000) | 63.6 | 71.2 |
 | Mac mini G4 (Radeon 9200) | 48.7 | 86.0 |
 | Mac mini Intel (Lion / GMA 950) | 71.3 | 161.4 |
-| Sawtooth (G4 / GeForce2 MX) † | 40.5 | 55.8 |
+| PowerMac3,1 (G4 / GeForce2 MX) † | 40.5 | 55.8 |
 
-† Sawtooth was offline for this round; its figures are from the previous
+† PowerMac3,1 was offline for this round; its figures are from the previous
 release. Everything else is measured on the v1.14 build.
 
 The iMac G5 runs native 1440×900 only (its Leopard driver hangs on a mode

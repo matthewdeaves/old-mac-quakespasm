@@ -340,7 +340,7 @@ budget by an arbitrary distant light that happened to sort earlier
 in the seed array.
 
 Cost: O(N_seeds * max_active) for the partial-sort top-N walk.
-With N_seeds = 128 and max_active = 12 (quicksilver), that's 1536
+With N_seeds = 128 and max_active = 12 (PowerMac3,5), that's 1536
 float compares per frame — sub-millisecond on every target. Cheaper
 than a full qsort and avoids dynamic allocation.
 ================

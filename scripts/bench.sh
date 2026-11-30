@@ -2,31 +2,22 @@
 # Run timedemo benchmarks on a target machine and append results to the CSV.
 # Assumes the bundle is already deployed (run scripts/deploy.sh first).
 #
-# usage: scripts/bench.sh <quad-leopard|yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel|mini-intel2|mini-sl|imac-2019|imac-g5|g5-desktop|g5-panther|g5-tiger> <demo> <res> [<runs>]
-#   demo: demo1 | demo2 | demo3
-#   res:  WxH  e.g. 1024x768, 640x480
-#   runs: default 3
+# usage: scripts/bench.sh <alias> <demo> <res> [<runs>]
+#   alias: a bench host (scripts/shared.sh fleet-hosts.sh --cap bench)
+#   demo:  demo1 | demo2 | demo3
+#   res:   WxH  e.g. 1024x768, 640x480
+#   runs:  default 3
 #
-# Machines (Apple-codename / form-factor naming):
-#   yosemite     PowerMac1,1   B&W G3 449 MHz / Rage 128 / 10.3.9 Panther
-#   yosemite-tiger  SAME BOX as yosemite, 2nd partition on 10.4.11 Tiger. Only
-#                   one OS is booted at a time, so these two legs can never run
-#                   concurrently — it is a separate CSV row for the Panther/Tiger
-#                   A/B, not a separate machine.
-#   sawtooth     PowerMac3,1   G4 AGP 500 MHz / GeForce2 MX / 10.4.11 Tiger
-#   quicksilver  PowerMac3,5   G4 QS  733 MHz / Radeon 9000 / 10.4.11 Tiger
-#   mini-g4      PowerMac10,1  Mac mini G4 1.25 GHz / Radeon 9200 / 10.4.11
-#   mini-intel   Macmini2,1    C2D 2.33 GHz / GMA 950 / 10.7.5 Lion
-#   imac-g5      PowerMac8,2   iMac G5 2.0 GHz / Radeon 9600 128 MB / 10.5.8 Leopard
-#   qemu-tiger3d QemuMac VM on this Mac: emulated G4 + Radeon 9700 PRO / 10.4
-#                (scripts/shared.sh qemu-vm.sh up first; SSH alias qemu-tiger3d)
+# The host's CPU class, per-machine overlay and timedemo timeout come from
+# scripts/host-class.sh. A host with two OS installs is benched under each
+# install's own alias, one at a time.
 #
 # env: EXTRA_CVARS  optional cmdline cvar overrides spliced into the launch
 #                   line right before +timedemo. Spliced as stuffcmds, so
 #                   these run AFTER the per-machine autoexec — use to
 #                   override individual cvars for A/B (e.g. shadows off):
 #                     EXTRA_CVARS="+r_shadows 0" \
-#                       scripts/bench.sh yosemite demo3 1024x768 3
+#                       scripts/bench.sh <alias> demo3 1024x768 3
 #
 # Per-machine autoexec: bench stages the per-arch + per-machine cfg
 # concatenation as a temp `id1/autoexec.cfg` on the target before the run
@@ -53,14 +44,12 @@
 #         never leaves uncommitted output in this repo's tree (quake2's
 #         bench.sh did exactly that, twice, before adopting this).
 #
-# Assumes scripts/deploy.sh has shipped the bundle to
-# /Applications/QuakeSpasm/ on the target (old-mac-quakespasm#47 —
-# migrated off the legacy ~/Desktop/quake/, and #55 retired the separate
-# /Applications/QuakeSpasm-Bench; deploy.sh seeds id1/ from either once).
+# Assumes scripts/deploy.sh has shipped the bundle to /Applications/QuakeSpasm/ on the target.
 
 set -euo pipefail
+SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 
-TARGET="${1:?usage: $0 <yosemite|yosemite-tiger|sawtooth|quicksilver|mini-g4|mini-intel> <demo> <WxH> [runs]}"
+TARGET="${1:?usage: $0 <alias> <demo> <WxH> [runs]}"
 
 # Claim this machine for the whole run. See scripts/pick-bench-host.sh.
 #
@@ -91,7 +80,7 @@ W="${RES%x*}"
 H="${RES#*x}"
 
 # Reject a malformed resolution instead of silently benching nonsense. In the
-# Quake II port, `bench.sh mini-g4 demo1 1` (meaning "1 run" — runs is the FOURTH
+# Quake II port, `bench.sh <alias> demo1 1` (meaning "1 run" — runs is the FOURTH
 # arg) split to W=1 H=1, so the engine rendered a 1x1 pixel frame and reported
 # 108-128 fps. Nine such rows were recorded and then quoted in the docs and
 # machine configs as evidence for a config decision. A bench that measures the
@@ -103,46 +92,14 @@ case "$RES" in
      exit 2 ;;
 esac
 
-# TARGET == SSH alias after the rename round; TIMEOUT scales with CPU class
-# (Lion finishes timedemo in seconds; the G3 needs minutes).
-#
-# MACHINE_CFG is the per-machine autoexec overlay to stage, and defaults to
-# TARGET. It differs only where one physical Mac appears under two TARGETs: the
-# G3 has a Panther and a Tiger install, and the overlay is chosen at runtime by
-# `sysctl hw.model`, which reports PowerMac1,1 on both — so both legs must stage
-# autoexec-yosemite.cfg or the bench wouldn't match what a Finder launch does.
-case "$TARGET" in
-  yosemite)    HOST="yosemite";    TIMEOUT=240; ARCH_CFG="ppc750"; COOLDOWN=5 ;;
-  yosemite-tiger)
-               HOST="yosemite-tiger"; TIMEOUT=240; ARCH_CFG="ppc750"; COOLDOWN=5
-               MACHINE_CFG="yosemite" ;;  # same PowerMac1,1, Tiger partition
-  sawtooth)    HOST="sawtooth";    TIMEOUT=180; ARCH_CFG="ppc7400"; COOLDOWN=3 ;;  # 500 MHz G4 AGP — slower than other G4s
-  quicksilver) HOST="quicksilver"; TIMEOUT=120; ARCH_CFG="ppc7400"; COOLDOWN=2 ;;
-  mini-g4)     HOST="mini-g4";     TIMEOUT=120; ARCH_CFG="ppc7400"; COOLDOWN=2 ;;
-  mini-intel)  HOST="mini-intel";  TIMEOUT=60;  ARCH_CFG="x86_64";  COOLDOWN=1 ;;
-  mini-intel2)
-               HOST="mini-intel2"; TIMEOUT=60;  ARCH_CFG="x86_64";  COOLDOWN=1
-               MACHINE_CFG="mini-intel" ;;  # same Macmini2,1 model; runtime hw.model hands it the mini-intel overlay, so bench stages the same (issue #32)
-  mini-sl)     HOST="mini-sl";     TIMEOUT=60;  ARCH_CFG="x86_64";  COOLDOWN=1 ;;  # Macmini3,1, GeForce 9400, Snow Leopard — first bench, timeout matches smoke-dmg.sh's precedent, unproven
-  imac-2019)   HOST="imac-2019";   TIMEOUT=45;  ARCH_CFG="x86_64";  COOLDOWN=1 ;;  # i5-9600K + Radeon Pro 580X — fastest
-  imac-g5)     HOST="imac-g5";     TIMEOUT=110; ARCH_CFG="ppc970";  COOLDOWN=2 ;;  # 2 GHz G5 + Radeon 9600 — fastest PPC, Leopard
-  g5-desktop)  HOST="g5-desktop";  TIMEOUT=110; ARCH_CFG="ppc970";  COOLDOWN=2 ;;  # PowerMac7,3 2.7 GHz + RV351, Leopard — ppc970 baseline, no overlay yet (issue #32)
-  g5-panther)  HOST="g5-panther"; TIMEOUT=180; ARCH_CFG="ppc970"; COOLDOWN=5 ;;
-  g5-tiger)    HOST="g5-tiger";   TIMEOUT=180; ARCH_CFG="ppc970"; COOLDOWN=3 ;;
-  quad-leopard)
-               HOST="quad-leopard"; TIMEOUT=110; ARCH_CFG="ppc970"; COOLDOWN=2 ;;  # PowerMac11,2 quad 2.5 GHz + GeForce 6600, Leopard
-  qemu-tiger3d)
-               HOST="qemu-tiger3d"; TIMEOUT=300; ARCH_CFG="ppc7400"; COOLDOWN=3 ;;  # QemuMac VM: emulated G4 + emulated Radeon 9700 (R300), Tiger; fps follows host load. scripts/shared.sh qemu-vm.sh up first (issue #71)
-  *) echo "unknown target: $TARGET" >&2; exit 2 ;;
-esac
-MACHINE_CFG="${MACHINE_CFG:-$TARGET}"
-# COOLDOWN = settle time AFTER each run, before the next launch. The Rage 128
-# (G3) and R300 (G5) drivers leave the display in a fragile state for a few
-# seconds after a fullscreen exit, and launching straight back into fullscreen
-# can hang the machine. The Quake II port has carried these values for months;
-# this script had none. Default is deliberately non-zero so a machine added to
-# the table above without a COOLDOWN still gets a settle.
-COOLDOWN="${COOLDOWN:-2}"
+# TARGET is the ssh alias. host_probe asks the machine for its CPU class and
+# the per-machine overlay to stage (scripts/host-class.sh).
+# shellcheck source=scripts/host-class.sh
+. "$REPO_ROOT/scripts/host-class.sh"
+HOST="$TARGET"
+host_probe "$HOST"
+# COOLDOWN: settle time after each run; the Rage 128 and R300 drivers can hang
+# when relaunched straight into fullscreen.
 
 # Stable hash through a long matrix run: callers (parallel-bench.sh,
 # bench-and-commit.sh) resolve HEAD once and export $COMMIT so every cell
@@ -171,16 +128,16 @@ mkdir -p "$RAW_DIR"
 # autoexec to double-apply on top of CFBundle).
 TMP_AE=$(mktemp -t qsbenchae.XXXXXX)
 # The per-machine overlay is OPTIONAL. A machine that has no tuned config of
-# its own (quad-leopard is the first) benches on the per-arch baseline alone
+# its own (Quad G5 is the first) benches on the per-arch baseline alone
 # rather than failing the whole run on a missing file. Same spirit as the
 # COOLDOWN default above: adding a row to the table should be enough.
 cat "$REPO_ROOT/scripts/bundle/autoexec-$ARCH_CFG.cfg" > "$TMP_AE"
-if [ -f "$REPO_ROOT/scripts/bundle/autoexec-$MACHINE_CFG.cfg" ]; then
+if [ -n "$MACHINE_CFG" ] && [ -f "$REPO_ROOT/scripts/bundle/autoexec-$MACHINE_CFG.cfg" ]; then
   cat "$REPO_ROOT/scripts/bundle/autoexec-$MACHINE_CFG.cfg" >> "$TMP_AE"
 else
-  echo "[bench] no per-machine autoexec-$MACHINE_CFG.cfg — using autoexec-$ARCH_CFG.cfg only" >&2
+  echo "[bench] no per-machine overlay for $HOST — using autoexec-$ARCH_CFG.cfg only" >&2
 fi
-scp -q "$TMP_AE" "$HOST:/Applications/QuakeSpasm/id1/autoexec.cfg" || \
+scp -q $SSH_OPTS "$TMP_AE" "$HOST:/Applications/QuakeSpasm/id1/autoexec.cfg" || \
   echo "[bench] WARN: failed to stage autoexec.cfg on $HOST — bench will run vanilla" >&2
 rm -f "$TMP_AE"
 
@@ -189,7 +146,7 @@ rm -f "$TMP_AE"
 # session's state, this run's archived-cvar writes are not it. If no
 # config.cfg exists yet (fresh deploy), record that too, so a config.cfg
 # this run creates gets removed rather than left behind as bench-only state.
-ssh -o ConnectTimeout=10 "$HOST" \
+ssh $SSH_OPTS "$HOST" \
   'if [ -f /Applications/QuakeSpasm/id1/config.cfg ]; then
      cp -f /Applications/QuakeSpasm/id1/config.cfg /Applications/QuakeSpasm/id1/config.cfg.qsbench-orig
    else
@@ -207,20 +164,22 @@ cleanup_autoexec () {
   # top of it — the Rage 128 / R300 wedge. Stopped through launch-game.sh
   # (TERM only, ADR 0009; build-host#147), by the pid it handed back.
   if [ -n "${GPID:-}" ]; then
-    "$_PICK" launch-game.sh --stop "$HOST" "$GPID" >/dev/null 2>&1 || true
+    "$_PICK" launch-game.sh --stop "$HOST" "$GPID" >/dev/null 2>&1 ||
+      echo "[bench] WARN: launch-game --stop failed on $HOST (pid $GPID): engine may still be running" >&2
     GPID=""
   fi
   #
   # config.cfg restore happens here too, same trap, so it fires whether the
   # script ends normally, gets Ctrl-C'd, or dies mid-run (issue #28).
-  ssh -o ConnectTimeout=10 "$HOST" 'rm -f /Applications/QuakeSpasm/id1/autoexec.cfg
+  ssh $SSH_OPTS "$HOST" 'rm -f /Applications/QuakeSpasm/id1/autoexec.cfg
     if [ -f /Applications/QuakeSpasm/id1/config.cfg.qsbench-orig ]; then
       mv -f /Applications/QuakeSpasm/id1/config.cfg.qsbench-orig /Applications/QuakeSpasm/id1/config.cfg
     elif [ -f /Applications/QuakeSpasm/id1/.qsbench-no-config ]; then
       rm -f /Applications/QuakeSpasm/id1/config.cfg
     fi
     rm -f /Applications/QuakeSpasm/id1/.qsbench-no-config
-    true' 2>/dev/null || true
+    true' ||
+    echo "[bench] WARN: cleanup of autoexec.cfg/config.cfg failed on $HOST: restore it by hand" >&2
 }
 trap cleanup_autoexec EXIT INT TERM
 
@@ -236,24 +195,24 @@ for i in $(seq 1 "$RUNS"); do
   # Poll with integer `sleep 1` (Panther's /bin/sleep is integer-only).
   # `cd` runs before the exec so [ -f qconsole.log ] sees the game dir, and the
   # engine is exec'd so the pid launch-game.sh returns is the engine itself.
-  ssh "$HOST" 'cd /Applications/QuakeSpasm && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }'
+  ssh $SSH_OPTS "$HOST" 'cd /Applications/QuakeSpasm && { [ -f qconsole.log ] && mv -f qconsole.log qconsole.prev.log; true; }'
   LAUNCH_ERR="$(mktemp)"
   GPID="$("$_PICK" launch-game.sh "$HOST" quakespasm --max-secs $((TIMEOUT + 120)) -- \
     sh -c "cd /Applications/QuakeSpasm && exec ./Quakespasm.app/Contents/MacOS/quakespasm -nolauncher -basedir . -nosound -condebug -fullscreen -noarchautoexec +vid_width $W +vid_height $H +vid_vsync 0 ${EXTRA_CVARS:+$EXTRA_CVARS }+timedemo $DEMO" \
-    2>"$LAUNCH_ERR" | awk '/^PID/ {print $2}')" || true
+    2>"$LAUNCH_ERR" | awk '/^PID/ {print $2}')" || GPID=""  # empty GPID is the failure signal, checked next
   if [ -z "$GPID" ]; then
     echo "[bench $TARGET] FAIL: launch refused or failed:" >&2
     cat "$LAUNCH_ERR" >&2; rm -f "$LAUNCH_ERR"
     exit 3
   fi
   rm -f "$LAUNCH_ERR"
-  ssh "$HOST" "cd /Applications/QuakeSpasm
+  ssh $SSH_OPTS "$HOST" "cd /Applications/QuakeSpasm
     j=0
     while [ \$j -lt $TIMEOUT ]; do
       if [ -f qconsole.log ] && grep -q 'frames.*seconds.*fps\\|Quake Error' qconsole.log 2>/dev/null; then break; fi
       kill -0 $GPID 2>/dev/null || break
       sleep 1; j=\$((j+1))
-    done" || true
+    done" || echo "[bench $TARGET] WARN: wait on $HOST failed; run $i is recorded from whatever qconsole.log holds (NA if none)" >&2
   if ! "$_PICK" launch-game.sh --stop "$HOST" "$GPID" >&2; then
     echo "[bench $TARGET] FAIL: engine pid $GPID survived TERM; quit it by hand" >&2
     exit 4
@@ -286,11 +245,11 @@ for i in $(seq 1 "$RUNS"); do
   # leg's log, or the previous run's -- and reported ITS fps as this run's.
   # That is not a missing number, it is a plausible number belonging to a
   # different configuration, written into results.csv without a warning.
-  # Measured 2026-08-22 on yosemite: a decals-OFF leg recorded 34.6 fps for
+  # Measured 2026-08-22 on PowerMac1,1: a decals-OFF leg recorded 34.6 fps for
   # run 3, which was the decals-ON leg's run 3, because qconsole.log was
   # missing on the target that run.
   rm -f "$RAW_DIR/$LOG_NAME"
-  if scp -q "$HOST:/Applications/QuakeSpasm/qconsole.log" "$RAW_DIR/$LOG_NAME" 2>/dev/null; then
+  if scp -q $SSH_OPTS "$HOST:/Applications/QuakeSpasm/qconsole.log" "$RAW_DIR/$LOG_NAME" 2>/dev/null; then
     FPS_VAL=$(grep -E 'frames.*seconds.*fps' "$RAW_DIR/$LOG_NAME" 2>/dev/null | tail -1 | awk '{print $5}' || true)
     MODE_VAL=$(grep -E 'Video mode [0-9]+x[0-9]+' "$RAW_DIR/$LOG_NAME" 2>/dev/null | tail -1 | sed -E 's/.*Video mode ([0-9]+x[0-9]+).*/\1/' || true)
     [ -n "$MODE_VAL" ] && RENDERED_RES="$MODE_VAL"
@@ -319,7 +278,7 @@ else
 fi
 
 # rendered_res records the ACTUAL resolution the display initialized (issue #34).
-# On machines with vid_desktopfullscreen 1 (e.g. imac-g5, mini-intel2), SDL captures
+# On machines with vid_desktopfullscreen 1 (e.g. iMac G5, headless Lion mini), SDL captures
 # the desktop mode regardless of requested res, so res and rendered_res diverge.
 # extra_cvars and rendered_res are the trailing columns so historical rows remain
 # parseable by index.

@@ -481,7 +481,7 @@ TexMgr_FreeTexturesMatching
 
 Shared mass-free core for the two bulk entry points below. PPC port,
 issue #30: TexMgr_FreeTexture (via GL_DeleteTexture) issues one
-glDeleteTextures(1, &texnum) call per texture, and on mini-sl
+glDeleteTextures(1, &texnum) call per texture, and on Macmini3,1
 (Macmini3,1, GeForce 9400, Snow Leopard 10.6.8) that rapid-fire pattern
 during a map unload hung indefinitely inside the driver's
 texture-reclaim path (gldReclaimTexture -> IOConnectCallMethod ->
@@ -1423,7 +1423,7 @@ static void TexMgr_LoadImage32 (gltexture_t *glt, unsigned *data)
 {
 	int	internalformat,	miplevel, mipwidth, mipheight, picmip;
 	// Pass A item 5 (BGRA static-texture upload) was attempted and
-	// reproducibly crashed all four bench targets (G3 + G4 Quicksilver
+	// reproducibly crashed all four bench targets (G3 + G4 PowerMac3,5
 	// + G4 mini + Lion x86_64) at the COM_FindFile→Image_LoadImage→
 	// Mod_LoadTextures path during map load. The in-place RGBA→BGRA
 	// byte swap is too clever: somewhere in the resample / mipmap-

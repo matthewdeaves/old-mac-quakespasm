@@ -2,9 +2,9 @@
 
 > **Machine-naming note (2026-05-09):** the bench machines were renamed
 > mid-round to nicer names. Historical references below use the OLD
-> names (`g3`, `g4`, `g4mini`, `lion`); these now map to `yosemite`,
-> `quicksilver`, `mini-g4`, `mini-intel` respectively. A new fifth
-> machine `sawtooth` (PowerMac G4 AGP, 500 MHz 7400 + GeForce2 MX 32 MB,
+> names (`g3`, `g4`, `g4mini`, `lion`); these now map to `PowerMac1,1`,
+> `PowerMac3,5`, `PowerMac10,1`, `Macmini2,1` respectively. A new fifth
+> machine `PowerMac3,1` (PowerMac G4 AGP, 500 MHz 7400 + GeForce2 MX 32 MB,
 > Tiger 10.4.11) joined as the third G4-class data point. See
 > CLAUDE.md "Hosts" for the full hardware table.
 
@@ -1441,14 +1441,14 @@ Plan file: `/home/matt/.claude/plans/the-code-has-had-iterative-scott.md`.
 
 | Task | Status | Notes |
 |------|--------|-------|
-| **B1** G3 dlight distance gate | ✅ landed (180ce9dc) | `r_dynamic_distance` cvar, default 0 (engine parity), yosemite autoexec sets 768. Squared compare in `R_PushDlights`. Final yosemite demo3 1024 = 20.25 fps with full visual stack (r_shadows + r_dynamic_distance + lava/water alpha). Right at the 20-fps G3 floor. |
-| **B2** State-change batching | ❌ closed (gated drop) | gl_perfprint 2 measurement on yosemite + quicksilver demo3 1024 showed 23-36 binds/frame, far below the 500 floor where implementation would be justified. Skipped per the plan's decision rule. |
+| **B1** G3 dlight distance gate | ✅ landed (180ce9dc) | `r_dynamic_distance` cvar, default 0 (engine parity), PowerMac1,1 autoexec sets 768. Squared compare in `R_PushDlights`. Final PowerMac1,1 demo3 1024 = 20.25 fps with full visual stack (r_shadows + r_dynamic_distance + lava/water alpha). Right at the 20-fps G3 floor. |
+| **B2** State-change batching | ❌ closed (gated drop) | gl_perfprint 2 measurement on PowerMac1,1 + PowerMac3,5 demo3 1024 showed 23-36 binds/frame, far below the 500 floor where implementation would be justified. Skipped per the plan's decision rule. |
 | **B3** Lion PGO + LTO | ❌ closed (negative result) | Lion clang 1.7 (LLVM 2.9-based) too old for `-fprofile-instr-generate` (silently no-ops). LTO works but +0.2 fps neutral on demo1 1024 (within noise). Kept `LTO=1` opt-in env var on `scripts/build.sh lion`. Documented in `MISTAKES.md`. |
 | **B4** R_CullBox unroll | ❌ closed (already done) | gl_rmain.c:466 has trivial 4-iter loop that gcc-4.0 -O3 unrolls automatically. Agent 2 candidate stale. |
-| **B5** Scalar dlight cast hoist | ✅ landed (84927fc2 re-apply, after revert at a7916ce8) | First attempt regressed mini-g4 (`a7916ce8` revert). Re-applied with corrected cast hierarchy at 84927fc2, gcc-4.0 PPC scalar path runs as integer-fixed-point now. Net: smoke neutral on G4 trio; CPU headroom on yosemite (no fps move because R128 is GPU-bound). |
+| **B5** Scalar dlight cast hoist | ✅ landed (84927fc2 re-apply, after revert at a7916ce8) | First attempt regressed PowerMac10,1 (`a7916ce8` revert). Re-applied with corrected cast hierarchy at 84927fc2, gcc-4.0 PPC scalar path runs as integer-fixed-point now. Net: smoke neutral on G4 trio; CPU headroom on PowerMac1,1 (no fps move because R128 is GPU-bound). |
 | **B6** AngleVectors per-entity caching | (deferred to v6) | Larger refactor; needs G3/G4 cache-coherence A/B. Filed as round v6 starter. |
 | **B7** R_MarkLights tail-recursion → goto | ❌ closed (already done) | gl_rlight.c:168 already uses the goto-loop pattern. Agent 2 candidate stale. |
-| **B8** Conditional G3 visual re-enable | ✅ landed | yosemite autoexec already had r_shadows 1; round v5 wrap pass 2 added r_lavaalpha/r_telealpha/r_slimealpha 0.6 + r_wateralpha 0.6. Demo3 1024 stayed at 20.25 fps so the visual additions are essentially free on R128 (basic alpha-blend is fast; only per-dlight extra-pass hurts). |
+| **B8** Conditional G3 visual re-enable | ✅ landed | PowerMac1,1 autoexec already had r_shadows 1; round v5 wrap pass 2 added r_lavaalpha/r_telealpha/r_slimealpha 0.6 + r_wateralpha 0.6. Demo3 1024 stayed at 20.25 fps so the visual additions are essentially free on R128 (basic alpha-blend is fast; only per-dlight extra-pass hurts). |
 | **B9** sinf/cosf/fabsf in renderer hot paths | ✅ landed (657128d2 + 9ab48841) | Bonus phase added during the round. Two batches: renderer hot paths + pr_cmds. Single-precision FP variants avoid double-promotion; smoke neutral, freed icache pressure on PPC. |
 
 ### 15.3 Real bugs fixed this round
@@ -1486,30 +1486,30 @@ apt; deferred.
 Sequence of events:
 
 1. **Rename round** (`b5982ea9`): SSH aliases + scripts + autoexec
-   filenames moved to Apple-codename / form-factor names: `yosemite`
-   (G3 B&W), `quicksilver` (G4 733), `mini-g4` (Mac mini G4 1.25),
-   `mini-intel` (Mac mini Intel Lion). Added `sawtooth` (PowerMac G4
+   filenames moved to Apple-codename / form-factor names: `PowerMac1,1`
+   (G3 B&W), `PowerMac3,5` (G4 733), `PowerMac10,1` (Mac mini G4 1.25),
+   `Macmini2,1` (Mac mini Intel Lion). Added `PowerMac3,1` (PowerMac G4
    AGP 500 MHz / GeForce2 MX 32 MB) as the 5th machine, only
    fixed-function G4 in the matrix.
-2. **Sawtooth autoexec** (`8e940ea3`): conservative tuning for the
+2. **PowerMac3,1 autoexec** (`8e940ea3`): conservative tuning for the
    weakest CPU + only-fixed-function G4. Engine defaults gave 52.20
    fps demo1 1024; tuned config gave 58.05 fps with visuals.
 3. **Polish round** (`7a545e03`): r_lavaalpha/r_telealpha/r_slimealpha
-   on yosemite + mini-intel for parity with the G4 trio.
+   on PowerMac1,1 + Macmini2,1 for parity with the G4 trio.
 4. **Round v5 wrap full-grid bench** (`0b5ee6c3`): 30 cells, all
    above their playability floor:
 
    | Machine | demo1 1024 | demo3 1024 | demo3 640 |
    |---------|---:|---:|---:|
-   | yosemite | 24.25 | 20.25 | 37.35 |
-   | sawtooth | 57.95 | 47.70 | 59.10 |
-   | quicksilver | 110.30 | 85.60 | 101.90 |
-   | mini-g4 | 76.00 | 67.05 | 116.30 |
-   | mini-intel | 96.90 | 44.90 | 205.75 |
+   | PowerMac1,1 | 24.25 | 20.25 | 37.35 |
+   | PowerMac3,1 | 57.95 | 47.70 | 59.10 |
+   | PowerMac3,5 | 110.30 | 85.60 | 101.90 |
+   | PowerMac10,1 | 76.00 | 67.05 | 116.30 |
+   | Macmini2,1 | 96.90 | 44.90 | 205.75 |
 
 5. **Pass 2 polish** (`c027c86f`): r_wateralpha 0.6 on all 5 +
-   r_shadow_distance 512 on mini-intel. Pass 2 bench (`acdf433e`):
-   all 30 cells within run-to-run noise of pass 1; mini-intel demo3
+   r_shadow_distance 512 on Macmini2,1. Pass 2 bench (`acdf433e`):
+   all 30 cells within run-to-run noise of pass 1; Macmini2,1 demo3
    640 +0.8% (the only cell with a measurable positive). The visual
    adds are essentially free.
 
@@ -1561,14 +1561,14 @@ non-PVS surfaces submitted are mostly culled in glDrawArrays-land).
 
 | Machine | demo1 1024 | demo2 1024 | demo3 1024 | demo1 640 | demo2 640 | demo3 640 |
 |---------|---:|---:|---:|---:|---:|---:|
-| yosemite | 16.80 | 15.20 | 19.85 | 35.15 | 33.25 | 36.75 |
-| sawtooth | 42.70 | 35.40 | 46.85 | 55.70 | 54.55 | 57.20 |
-| quicksilver | 63.80 | 62.60 | 86.20 | 71.90 | 72.45 | 98.60 |
-| mini-g4 | 72.20 | 65.90 | 64.30 | 138.55 | 134.70 | 114.50 |
-| mini-intel | 73.10 | 53.85 | 44.75 | 165.00 | 129.80 | 188.90 |
-| imac-2019 | 1714.85 | 1836.05 | 1726.05 | 2040.00 | 2016.45 | 1985.40 |
+| PowerMac1,1 | 16.80 | 15.20 | 19.85 | 35.15 | 33.25 | 36.75 |
+| PowerMac3,1 | 42.70 | 35.40 | 46.85 | 55.70 | 54.55 | 57.20 |
+| PowerMac3,5 | 63.80 | 62.60 | 86.20 | 71.90 | 72.45 | 98.60 |
+| PowerMac10,1 | 72.20 | 65.90 | 64.30 | 138.55 | 134.70 | 114.50 |
+| Macmini2,1 | 73.10 | 53.85 | 44.75 | 165.00 | 129.80 | 188.90 |
+| iMac19,1 | 1714.85 | 1836.05 | 1726.05 | 2040.00 | 2016.45 | 1985.40 |
 
-(yosemite numbers are depressed vs round v5 because watervis NoVis
+(PowerMac1,1 numbers are depressed vs round v5 because watervis NoVis
 trades ~5–9 fps on water-light demos for see-through water visuals.
 Project goal is best-looking at playable fps, not max fps.)
 
@@ -1644,8 +1644,8 @@ because the diff is mechanical and bisects cleanly.
 
 ### 17.6 Phase 6: DrawWaterPoly client-state hoist (`f2df151d`)
 
-Mirror of Phase 1 for the oldwater path. Affects yosemite + sawtooth
-+ mini-intel only (quicksilver / mini-g4 / imac-2019 take the GLSL
+Mirror of Phase 1 for the oldwater path. Affects PowerMac1,1 + PowerMac3,1
++ Macmini2,1 only (PowerMac3,5 / PowerMac10,1 / iMac19,1 take the GLSL
 r_world_program path). `R_BeginTransparentDrawing` doesn't touch
 client state, so see-through water (r_wateralpha 0.6 + watervis
 NoVis) is unaffected. Toggleable: `-nodgp-water-hoist`.
@@ -1654,47 +1654,47 @@ NoVis) is unaffected. Toggleable: `-nodgp-water-hoist`.
 
 | Machine | demo1 1024 | demo2 1024 | demo3 1024 | demo1 640 | demo2 640 | demo3 640 |
 |---------|---:|---:|---:|---:|---:|---:|
-| yosemite | 16.55 | 15.20 | 19.80 | 35.20 | 33.40 | 36.75 |
-| sawtooth | 42.65 | 35.40 | 46.75 | 55.90 | 55.10 | 57.30 |
-| quicksilver | 64.20 | 62.45 | 86.15 | 71.95 | 72.10 | 98.25 |
-| mini-g4 | 49.40 | 39.30 | 68.20 | 86.50 | 74.80 | 114.35 |
-| mini-intel | 73.05 | 54.55 | 44.70 | 165.35 | 132.15 | 189.00 |
-| imac-2019 | 1835.25 | 1853.25 | 1731.70 | 2048.60 | 2018.55 | 1807.00 |
+| PowerMac1,1 | 16.55 | 15.20 | 19.80 | 35.20 | 33.40 | 36.75 |
+| PowerMac3,1 | 42.65 | 35.40 | 46.75 | 55.90 | 55.10 | 57.30 |
+| PowerMac3,5 | 64.20 | 62.45 | 86.15 | 71.95 | 72.10 | 98.25 |
+| PowerMac10,1 | 49.40 | 39.30 | 68.20 | 86.50 | 74.80 | 114.35 |
+| Macmini2,1 | 73.05 | 54.55 | 44.70 | 165.35 | 132.15 | 189.00 |
+| iMac19,1 | 1835.25 | 1853.25 | 1731.70 | 2048.60 | 2018.55 | 1807.00 |
 
 **Deltas vs v6 wrap (5cbcf785), corrected baseline:**
 
-- **yosemite**: -1.5% to +0.5%, all noise. NEUTRAL.
-- **sawtooth**: -0.2% to +1.0%, all noise. NEUTRAL+.
-- **quicksilver**: -0.5% to +0.6%, all noise. NEUTRAL.
-- **mini-g4**: **+42.4% / +45.9% on demo3** (the round v7 headline
+- **PowerMac1,1**: -1.5% to +0.5%, all noise. NEUTRAL.
+- **PowerMac3,1**: -0.2% to +1.0%, all noise. NEUTRAL+.
+- **PowerMac3,5**: -0.5% to +0.6%, all noise. NEUTRAL.
+- **PowerMac10,1**: **+42.4% / +45.9% on demo3** (the round v7 headline
  , sky-state hoist on Radeon 9200's ATI driver, which is markedly
-  more sensitive to redundant `glEnableClientState` than Quicksilver's
+  more sensitive to redundant `glEnableClientState` than PowerMac3,5's
   Radeon 9000 driver). Small regressions of -3.5% to -7.5% on
   demo1/demo2. Net: massive trade favouring the sky-heavy demo.
-- **mini-intel**: -0.1% to +1.8%, slight positives. NEUTRAL+.
-- **imac-2019**: +7.0% on demo1 1024, +0.1-0.9% elsewhere except
+- **Macmini2,1**: -0.1% to +1.8%, slight positives. NEUTRAL+.
+- **iMac19,1**: +7.0% on demo1 1024, +0.1-0.9% elsewhere except
   -9.0% on demo3 640 (run3 outlier 1772 fps vs runs 1+2 at 1939/1646
  , Sequoia thermal/driver transient at >1900 fps, not real).
 
-**Round v7 mini-g4 v6 baseline correction:** the original `5cbcf785`
-mini-g4 rows in `benchmarks/results.csv` (12 rows from 2026-05-09T15:00–15:05Z)
+**Round v7 PowerMac10,1 v6 baseline correction:** the original `5cbcf785`
+PowerMac10,1 rows in `benchmarks/results.csv` (12 rows from 2026-05-09T15:00–15:05Z)
 were generated by a stale binary deployed at 11:07Z that morning,
 predating the round v6 watervis NoVis trigger. The stale-binary
-discovery was made mid-round-v6-wrap and sawtooth + imac-2019 were
-re-benched, but mini-g4 was missed. Pre-round-v7-wrap the stale rows
+discovery was made mid-round-v6-wrap and PowerMac3,1 + iMac19,1 were
+re-benched, but PowerMac10,1 was missed. Pre-round-v7-wrap the stale rows
 read e.g. demo1 1024 = 72.20; the correct v6 baseline (re-benched at
 HEAD `5cbcf785` post-round-v7) is 53.40. The CSV stale rows have
 been deleted and replaced with corrected values; raw logs renamed
 accordingly.
 
-### 17.7.1 Cumulative state across rounds (G3 yosemite headline)
+### 17.7.1 Cumulative state across rounds (G3 PowerMac1,1 headline)
 
 | Round | demo1 1024 | demo3 1024 | Notes |
 |-------|---:|---:|-------|
 | Vanilla v2-baseline (`4c165e6f`) | 7.70 | 5.10 | early-port, pre-PPC-perf-work |
 | Round v5 wrap (`0b5ee6c3`) | 24.25 | 20.25 | pre-watervis baseline |
 | Round v6 wrap (`5cbcf785`) | 16.80 | 19.85 | + watervis NoVis (translucent water) |
-| Round v7 wrap (`f2df151d`) | 16.55 | 19.80 | small-wins round; neutral on yosemite |
+| Round v7 wrap (`f2df151d`) | 16.55 | 19.80 | small-wins round; neutral on PowerMac1,1 |
 
 G3 round v7 is neutral vs round v6, the cheap-and-big wins truly
 are gone for that GPU. The +118% / +286% improvements over the
@@ -1716,7 +1716,7 @@ buy translucent water; v7 holds the line.
   candidate 1, gl_refrag.c:120 / 157 + r_part.c:580. CPU-side flat
   array replaces the linked-list traversal pattern; modest win but
   matches the Tier A flat-array shape we already have.
-- **`-pg` profiling pass on yosemite + Tiger sample on G4 trio**:
+- **`-pg` profiling pass on PowerMac1,1 + Tiger sample on G4 trio**:
   per docs/archive/PPC_PERF_R7.md "measure first" recommendation. Instead of
   more static analysis, capture actual per-function hot list to
   re-rank future round candidates.
