@@ -334,6 +334,93 @@ static void Sys_GetUserdir (int argc, char **argv, char *dst, size_t dstsize)
 #endif	/* DO_USERDIRS */
 
 #ifdef PLATFORM_OSX
+#include <CoreFoundation/CoreFoundation.h>
+#include <dlfcn.h>
+
+/* Gatekeeper App Translocation (macOS 10.12+): a quarantined .app that Finder
+ * has not moved on its own is run from a random read-only mount,
+ * /private/var/folders/.../AppTranslocation/<uuid>/d/Quakespasm.app, which
+ * holds the .app and nothing else. Every release DMG ships a Quakespasm FOLDER
+ * (app + quakespasm.pak + id1/), so the app is always translocated until the
+ * quarantine flag is cleared, the basedir lands in that mount, and the engine
+ * dies with "couldn't load gfx.wad". MacOSX/AppController.m resolved this for
+ * its chdir only (issue #35); the basedir below comes from argv[0], and the
+ * arm64 slice has no launcher at all, so the fix has to live here.
+ *
+ * SecTranslocateIsTranslocatedURL / SecTranslocateCreateOriginalPathForURL
+ * (Security.framework, 10.12+) map the mount back to the real location. They
+ * are looked up with dlsym, never linked: the G3/G4/G5 and Lion slices build
+ * against SDKs that predate them, and on those OSes nothing is translocated,
+ * so dlsym returns NULL and this is a no-op. CFErrorRef is spelled void* for
+ * the same reason (it postdates the 10.3.9 SDK).
+ *
+ * Returns true and fills `out` only when `path` was translocated and resolved. */
+static qboolean OSX_Untranslocate (const char *path, char *out, size_t outsize)
+{
+	typedef Boolean (*is_t) (CFURLRef, Boolean *, void *);
+	typedef CFURLRef (*orig_t) (CFURLRef, void *);
+	void		*sec;
+	is_t		is_translocated;
+	orig_t		create_original;
+	CFURLRef	url, original;
+	Boolean		translocated = false;
+	qboolean	ok = false;
+
+	if (!strstr(path, "/AppTranslocation/"))
+		return false;
+	sec = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY);
+	if (!sec)
+		return false;
+	is_translocated = (is_t) dlsym(sec, "SecTranslocateIsTranslocatedURL");
+	create_original = (orig_t) dlsym(sec, "SecTranslocateCreateOriginalPathForURL");
+	url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)path, strlen(path), true);
+	if (url && is_translocated && create_original &&
+	    is_translocated(url, &translocated, NULL) && translocated)
+	{
+		original = create_original(url, NULL);
+		if (original)
+		{
+			ok = CFURLGetFileSystemRepresentation(original, true, (UInt8 *)out, outsize) ? true : false;
+			CFRelease(original);
+		}
+	}
+	if (url)
+		CFRelease(url);
+	dlclose(sec);
+	return ok;
+}
+
+/* Basedir still inside a translocation mount (resolution failed): try the two
+ * other places a player may have put the game, then give up and let the
+ * gfx.wad error (wad.c) explain what to do. */
+static void OSX_FixTranslocatedBasedir (char *dst, size_t dstsize)
+{
+	static const char *const fallbacks[] = {
+		"%s/Library/Application Support/Quakespasm",
+		"/Applications/Quakespasm",
+	};
+	char	cand[MAX_OSPATH], probe[MAX_OSPATH];
+	const char *home = getenv("HOME");
+	struct stat st;
+	size_t	i;
+
+	if (!strstr(dst, "/AppTranslocation/"))
+		return;
+	for (i = 0; i < sizeof(fallbacks) / sizeof(fallbacks[0]); i++)
+	{
+		q_snprintf(cand, sizeof(cand), fallbacks[i], home ? home : "");
+		q_snprintf(probe, sizeof(probe), "%s/" GAMENAME "/pak0.pak", cand);
+		if (stat(probe, &st) == 0)
+		{
+			printf("App Translocation: using %s\n", cand);
+			q_strlcpy(dst, cand, dstsize);
+			return;
+		}
+	}
+	printf("App Translocation: could not find the real game folder; "
+	       "run \"Fix Launch Problems.command\" or move the Quakespasm folder\n");
+}
+
 static char *OSX_StripAppBundle (char *dir)
 { /* based on the ioquake3 project at icculus.org. */
 	static char	osx_path[MAX_OSPATH];
@@ -372,6 +459,27 @@ static void Sys_GetBasedir (char *argv0, char *dst, size_t dstsize)
 	tmp = OSX_StripAppBundle(dst);
 	if (tmp != dst)
 		q_strlcpy (dst, tmp, dstsize);
+
+	/* dst is now the folder holding Quakespasm.app; undo translocation on it
+	 * by resolving the .app (the unit macOS translocates) and stripping it. */
+	if (strstr(dst, "/AppTranslocation/"))
+	{
+		char	app[MAX_OSPATH], real[MAX_OSPATH];
+		if (realpath(argv0, app) != NULL)
+		{
+			char *p = strstr(app, ".app/Contents/MacOS/");
+			if (p)
+			{
+				p[4] = 0;	/* keep ".app" */
+				if (OSX_Untranslocate(app, real, sizeof(real)))
+				{
+					printf("App Translocation: resolved %s\n", real);
+					q_strlcpy(dst, dirname(real), dstsize);
+				}
+			}
+		}
+		OSX_FixTranslocatedBasedir(dst, dstsize);
+	}
 }
 #else
 static void Sys_GetBasedir (char *argv0, char *dst, size_t dstsize)
