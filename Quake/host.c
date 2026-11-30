@@ -982,6 +982,9 @@ void Host_Init (void)
 	// johnfitz -- in case the vid mode was locked during vid_init, we can unlock it now.
 		// note: two leading newlines because the command buffer swallows one of them.
 		Cbuf_AddText ("\n\nvid_unlock\n");
+		// Self-heal a stripped config.cfg (no +forward key): see keys.c.
+		// Runs before the per-arch autoexec appended below.
+		Cbuf_AddText ("qs_ensurebinds\n");
 
 		// PPC port: per-arch + per-machine autoexec layered on top of
 		// quake.rc → autoexec.cfg. The `exec quake.rc` above prepends

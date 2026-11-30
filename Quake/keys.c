@@ -668,6 +668,31 @@ void Key_Unbindall_f (void)
 
 /*
 ============
+Key_EnsureBinds_f -- PPC port self-heal.
+
+A config.cfg that was stripped (it begins with unbindall, so a partial
+set of binds wipes everything default.cfg bound) leaves the player with no
+forward/back keys and nothing in the game can restore them short of
+hand-editing. If no key is bound to +forward once quake.rc has finished,
+re-exec default.cfg so a fresh set of default binds applies. Users who
+have bound +forward anywhere are never touched.
+============
+*/
+static void Key_EnsureBinds_f (void)
+{
+	int	i;
+
+	for (i = 0; i < MAX_KEYS; i++)
+	{
+		if (keybindings[i] && !q_strcasecmp (keybindings[i], "+forward"))
+			return;
+	}
+	Con_Printf ("no key bound to +forward: restoring default key bindings\n");
+	Cbuf_InsertText ("exec default.cfg\n");
+}
+
+/*
+============
 Key_Bindlist_f -- johnfitz
 ============
 */
@@ -894,6 +919,7 @@ void Key_Init (void)
 	Cmd_AddCommand ("bind",Key_Bind_f);
 	Cmd_AddCommand ("unbind",Key_Unbind_f);
 	Cmd_AddCommand ("unbindall",Key_Unbindall_f);
+	Cmd_AddCommand ("qs_ensurebinds",Key_EnsureBinds_f);
 }
 
 static struct {
