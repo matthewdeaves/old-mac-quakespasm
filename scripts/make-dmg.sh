@@ -264,13 +264,25 @@ WHAT'S NEW in $VERSION
 
 INSTALL
 -------
-1. Drag the "Quakespasm" folder (not just the .app) to your Desktop or
-   Applications folder, or anywhere else you like -- it's self-contained.
-2. Add your Quake data - put your own pak files inside that folder's id1/:
+1. Copy the WHOLE "Quakespasm" folder from this disk image to your Desktop,
+   Applications or anywhere else you like. Do not drag out only
+   Quakespasm.app: the folder also holds quakespasm.pak, which supplies the
+   default controls (WASD and mouse look), and the id1/ folder for your game
+   data. The folder is self-contained.
+2. Put your own Quake data in that folder's id1/ (lower case id1, files named
+   pak0.pak and pak1.pak):
        Quakespasm/id1/pak0.pak              (shareware)
        Quakespasm/id1/pak0.pak + pak1.pak   (registered)
    Registered Quake is on Steam and GOG.
 3. Double-click Quakespasm.app inside that folder.
+
+DEFAULT CONTROLS
+----------------
+W / S or UP / DOWN arrows move, A / D or LEFT / RIGHT arrows strafe, SPACE
+jumps, C crouches, SHIFT runs, MOUSE1 or CTRL fires, 1-8 or the mouse wheel
+change weapon, TAB shows scores, T chats, ESC opens the menu, ~ opens the
+console, F12 saves a screenshot to the Desktop. The mouse looks around by
+default (not inverted); change anything in Options > Controls.
 
 If it shows an error about gfx.wad, or does nothing at all when
 double-clicked, see TROUBLESHOOTING below.
