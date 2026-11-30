@@ -1,0 +1,31 @@
+# Required default controls for QuakeSpasm, checked on every release DMG by
+# scripts/check-controls.sh (see old-mac-build-host docs/controls-gate.md).
+# docs/CONTROLS.md is the human record: keep this file in step with it.
+# default.cfg comes from quakespasm.pak at the root of the install folder;
+# the per-arch autoexec cfgs live in the app's Resources.
+@engine	quake
+@dir	Quakespasm
+@dir	Resources
+# type	action	keys	commands/constraint
+bind	move forward	w,uparrow	+forward
+bind	move back	s,downarrow	+back
+bind	strafe left	a	+moveleft
+bind	strafe right	d	+moveright
+bind	arrow left (strafes by design)	leftarrow	+left|+moveleft
+bind	arrow right (strafes by design)	rightarrow	+right|+moveright
+bind	jump	space	+jump
+bind	fire	mouse1,ctrl	+attack
+bind	menu	escape	togglemenu
+bind	next weapon	mwheeldown	impulse 10
+bind	previous weapon	mwheelup	impulse 12
+bind	scores	tab	+showscores
+bind	chat	t	messagemode
+bind	weapon 1	1	impulse 1
+bind	weapon 2	2	impulse 2
+bind	weapon 3	3	impulse 3
+bind	weapon 4	4	impulse 4
+bind	weapon 5	5	impulse 5
+bind	weapon 6	6	impulse 6
+bind	weapon 7	7	impulse 7
+bind	weapon 8	8	impulse 8
+cvar	mouse not inverted	m_pitch	>0	0.022

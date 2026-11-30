@@ -184,6 +184,14 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
         echo "[make-dmg] FATAL: scp from $DMG_STAGE_HOST corrupted $OUT ($RMT_FETCH_MD5 != $LCL_FETCH_MD5)" >&2
         exit 1
       }
+# Controls gate: the DMG must ship working keyboard and mouse defaults
+# (old-mac-build-host docs/controls-gate.md). Skipped with a note only while the
+# pinned shared scripts predate check-controls.sh; a pin bump makes it fatal.
+if scripts/shared.sh --resolve check-controls.sh >/dev/null 2>&1; then
+  "$(dirname "$0")/check-controls.sh" "$OUT" || { echo "[make-dmg] FATAL: controls gate failed for $OUT" >&2; exit 1; }
+else
+  echo "[make-dmg] note: pinned shared scripts predate check-controls.sh; controls gate skipped" >&2
+fi
       echo "[make-dmg] OK - $OUT (staged + shipped via $DMG_STAGE_HOST)"
       ls -lh "$OUT"
       exit 0
