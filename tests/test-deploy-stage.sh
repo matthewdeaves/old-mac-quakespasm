@@ -174,4 +174,16 @@ printf '#!/bin/sh\necho "$DMG_PORT_CONF|$*"\n' > "$sh/shared.sh"; chmod +x "$sh/
 got=$(sh "$sh/smoke-dmg.sh" h demo1)
 [ "$got" = "|smoke-dmg.sh h demo1" ] && ok "smoke shim is a pure exec: forwards args, sets nothing" || bad "smoke shim: '$got'"
 
+# ---- make-dmg.sh verify leg: mount by device, always detach ----
+vb="$tmp/vbin"; mkdir -p "$vb" "$tmp/rem"
+printf '%s\n' '#!/bin/sh' 'echo "$*" >> "$FAKE_HDI"' \
+  '[ "$1" != attach ] || printf "/dev/disk3\t\tGUID_partition_scheme\t\n/dev/disk3s2\t\tApple_HFS\t\t/Volumes/Quakespasm 1\n"' > "$vb/hdiutil"
+printf '#!/bin/sh\necho "MD5 ($1) = abc"\n' > "$vb/md5"; chmod +x "$vb"/*
+sed -n "/<<'REMOTE_EOF'/,/^REMOTE_EOF/p" "$here/scripts/make-dmg.sh" | sed '1d;$d' > "$tmp/verify.sh"
+FAKE_HDI="$tmp/hdi.log" PATH="$vb:$PATH" VERIFY_FILES="a" bash "$tmp/verify.sh" "$tmp/rem" > "$tmp/verify.out"
+{ grep -q '^attach -nobrowse -readonly' "$tmp/hdi.log" && ! grep -q mountpoint "$tmp/hdi.log" && grep -qx 'detach /dev/disk3' "$tmp/hdi.log" \
+  && grep -qx "abc  a" "$tmp/verify.out" && [ "$(cat "$tmp/rem/dev")" = /dev/disk3 ]; } \
+  && ok "verify leg mounts without -mountpoint and detaches the device" || bad "verify leg: $(cat "$tmp/hdi.log" "$tmp/verify.out")"
+grep -q -- '-fullscreen' "$here/scripts/profile-pass.sh" && bad "profile-pass.sh launches fullscreen" || ok "profile-pass.sh stays windowed"
+
 exit "$fail"

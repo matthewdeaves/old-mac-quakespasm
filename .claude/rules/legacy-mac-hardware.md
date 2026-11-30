@@ -18,3 +18,4 @@ Full text and reasons: `docs/legacy-mac-hardware.md` (`grep -n '^## '`, read by 
 - G5 must run Panther 10.3.9+: keep the 10.3.9 SDK and min-10.3 flags, never restore the Leopard floor.
 - The orchestration host needs real rsync (`brew install rsync`), not openrsync. Minis' `/Developer/SDKs/*` are read-only.
 - We ship code, not content (ADR 0012). QuakeSpasm is GL-only: no software renderer, no upstream PowerPC code.
+- Never run sample(1) or gprof against a fullscreen game on G3/G4/G5: profile-pass.sh launches windowed only.

@@ -17,7 +17,7 @@ jobs:
         sh tests/test-macho-archs.sh
         bash tests/test-machine-cfgs.sh
         bash tests/test-deploy-stage.sh
-        python3 tests/perf-reuse-check.py
+        python3 tests/perf-reuse-check.py   # fails without clang+SDL2; PERF_REUSE_ALLOW_SKIP=1 skips
 
   build-linux:
     name: Build Linux

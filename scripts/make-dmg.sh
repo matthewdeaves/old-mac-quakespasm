@@ -204,7 +204,7 @@ STAGE=$(mktemp -d -t qs-dmg.XXXXXX)
 REMOTE="/tmp/qs-dmg-$VERSION"   # scratch dir on DMG_HOST; removed by the EXIT trap, success or not
 _cleanup() {
   rm -rf "$STAGE" ~/.qs-clear-launch-quarantine.sh
-  ssh $SSH_OPTS "$DMG_HOST" "rm -rf '$REMOTE'" >/dev/null 2>&1 || echo "[make-dmg] warn: could not remove $REMOTE on $DMG_HOST" >&2
+  ssh $SSH_OPTS "$DMG_HOST" "d=\$(cat '$REMOTE/dev' 2>/dev/null); [ -z \"\$d\" ] || hdiutil detach -force \"\$d\" >/dev/null 2>&1; rm -rf '$REMOTE'" >/dev/null 2>&1 || echo "[make-dmg] warn: could not remove $REMOTE on $DMG_HOST" >&2
 }
 trap _cleanup EXIT
 IMG="$STAGE/img"                       # becomes the .dmg root
@@ -381,19 +381,22 @@ while [ "$attempt" -lt 3 ]; do
       -ov -format UDZO '$REMOTE/out.dmg' && \
     hdiutil verify '$REMOTE/out.dmg' >/dev/null"
 
-  # md5 the binaries INSIDE the finished image (mount → hash → detach). Mount at
-  # a private mountpoint (not /Volumes) to dodge BSD-grep parsing and any stale
-  # same-name mount left by a previous run. Tolerant of detach races. md5 ...
-  # | awk '{print $NF}' is portable across Panther/Tiger/Lion (md5 -q isn't).
+  # md5 the binaries INSIDE the finished image: attach (device + mount point
+  # parsed from hdiutil's output, no -mountpoint), hash, detach by device. The
+  # remote trap detaches on any exit; the device is also recorded in $REM/dev
+  # so _cleanup can detach it if ssh dropped.
   DMG_SUMS=$(ssh $SSH_OPTS "$DMG_HOST" "VERIFY_FILES='$VERIFY_FILES' bash -s '$REMOTE'" <<'REMOTE_EOF' || true
-REM="$1"; MP="$REM/mnt"
-mkdir -p "$MP"
-hdiutil detach "$MP" >/dev/null 2>&1 || true
-hdiutil attach -nobrowse -readonly -mountpoint "$MP" "$REM/out.dmg" >/dev/null 2>&1 || exit 7
+REM="$1"; DEV=""
+detach() { [ -n "$DEV" ] && { hdiutil detach "$DEV" >/dev/null 2>&1 || hdiutil detach -force "$DEV" >/dev/null 2>&1; }; DEV=""; }
+trap detach EXIT HUP INT TERM
+OUT=$(hdiutil attach -nobrowse -readonly "$REM/out.dmg" 2>/dev/null) || exit 7
+DEV=$(echo "$OUT" | sed -n 's|^\(/dev/disk[0-9]*\).*[[:space:]]/Volumes/.*$|\1|p' | head -1)
+MP=$(echo "$OUT" | sed -n 's|^/dev/[^[:space:]]*[[:space:]].*[[:space:]]\(/Volumes/.*\)$|\1|p' | head -1)
+echo "$DEV" > "$REM/dev"
+[ -n "$DEV" ] && [ -n "$MP" ] || exit 7
 for f in $VERIFY_FILES; do
   printf '%s  %s\n' "$(md5 "$MP/$f" 2>/dev/null | awk '{print $NF}')" "$f"
 done
-hdiutil detach "$MP" >/dev/null 2>&1 || hdiutil detach -force "$MP" >/dev/null 2>&1 || true
 REMOTE_EOF
 )
   if [ "$DMG_SUMS" = "$SRC_SUMS" ]; then verified=yes; break; fi

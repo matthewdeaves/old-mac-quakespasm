@@ -8,6 +8,7 @@ Needs clang and the SDL2 headers (quakedef.h includes them); without either it
 prints SKIP and exits 0. CI installs libsdl2-dev so the compile cell runs there.
 """
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -290,8 +291,11 @@ for file, name in [
     parts.append(function(file, name))
 parts.append(checks)
 if not shutil.which("clang") or not sdl2_headers_found():
-    print("SKIP perf-reuse-check: clang or the SDL2 headers (SDL2/SDL.h) are not available here")
-    sys.exit(0)
+    if os.environ.get("PERF_REUSE_ALLOW_SKIP") == "1":
+        print("SKIP perf-reuse-check: clang or the SDL2 headers (SDL2/SDL.h) are not available here")
+        sys.exit(0)
+    print("FAIL perf-reuse-check: needs clang and SDL2 headers (set PERF_REUSE_ALLOW_SKIP=1 to skip)", file=sys.stderr)
+    sys.exit(1)
 with tempfile.TemporaryDirectory(prefix="qs-perf-check-") as tmp:
     source, exe = Path(tmp) / "check.c", Path(tmp) / "check"
     source.write_text("\n".join(parts))

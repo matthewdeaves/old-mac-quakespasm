@@ -20,6 +20,9 @@
 #                           [--gprof HOST] [--sample HOST]...
 #   Defaults: demo3 1024x768, sample 30 seconds.
 #
+# The engine always runs windowed: sample/gprof on a fullscreen game can hang
+# G3/G4/G5 hosts (.claude/rules/legacy-mac-hardware.md).
+#
 # Why demo3: dlight-heavy demo where the renderer hot loops are exercised.
 # Different demos surface different hot lists (demo1 = brush-heavy,
 # demo2 = water-heavy, demo3 = dlight-heavy + alias-heavy); rerun for
@@ -63,7 +66,7 @@ _claim () {  # _claim <host> -- run the rest under a claim on <host>
 _profile_launch () {  # _profile_launch <host> <cmd-tail>; sets PGID or returns 3
   local h="$1"; shift
   PGID="$("$_PICK" launch-game.sh "$h" quakespasm --max-secs 900 -- \
-    sh -c "cd /Applications/QuakeSpasm && exec ./Quakespasm.app/Contents/MacOS/quakespasm -nolauncher -basedir . -nosound -condebug -fullscreen -width $W -height $H -noarchautoexec +vid_wait 0 $*" \
+    sh -c "cd /Applications/QuakeSpasm && exec ./Quakespasm.app/Contents/MacOS/quakespasm -nolauncher -basedir . -nosound -condebug -width $W -height $H -noarchautoexec +vid_wait 0 $*" \
     | awk '/^PID/ {print $2}')" || true
   [ -n "$PGID" ] || { echo "[profile-pass] $h: launch refused or failed" >&2; return 3; }
 }
