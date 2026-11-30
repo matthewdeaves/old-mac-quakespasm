@@ -60,7 +60,8 @@ chmod +x "$tmp/bin/"*
 PATH="$tmp/bin:$PATH" ARM64_VM=fake@vm ARM64_VM_PORT=1 "$here/scripts/arm64-lease.sh" "$tmp/bundle" "$tmp/result" > "$tmp/lease.out" 2>&1 \
 	&& ok "lease run copies the slice back" || { bad "lease run failed"; cat "$tmp/lease.out"; }
 [ -f "$tmp/result/quakespasm-arm64" ] && [ "$(cat "$tmp/result/SOURCE-STAMP")" = "$(cat "$tmp/bundle/STAMP")" ] && ok "result carries the bundle's stamp" || bad "result or stamp missing"
-ls /tmp | grep -q '^qs-arm64\.' && bad "VM work dir not wiped" || ok "VM work dir wiped"
+left=0; for f in /tmp/qs-arm64.*; do [ -e "$f" ] && left=1; done
+[ "$left" = 1 ] && bad "VM work dir not wiped" || ok "VM work dir wiped"
 
 # a stamp that differs from the bundle's must fail the lease
 printf 'wrong\n' > "$tmp/stamp-bad"
