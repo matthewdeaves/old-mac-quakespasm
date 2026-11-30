@@ -242,6 +242,13 @@ IMPORTANT - macOS 10.12 or later (including Apple Silicon): if the game can't
 find its data or won't open, run "Fix Launch Problems.command" (in the
 Quakespasm folder) once. Right-click it and choose Open the first time.
 
+FULLSCREEN
+----------
+The game starts fullscreen at your desktop's current resolution, with no
+display mode switch, on every Mac except the G3, which starts at 800x600 (the
+speed that suits its Rage 128 graphics). To play windowed on a G3 or G5, choose
+it in Options and restart the game. Alt-Enter toggles windowed on the other Macs.
+
 WHICH MAC OS X YOU NEED
 -----------------------
 The slice is chosen by CPU, and the OS plays no part in that choice, so each
