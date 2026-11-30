@@ -78,6 +78,17 @@ void W_LoadWadFile (void) //johnfitz -- filename is now hard-coded for honesty
 	if (wad_base)
 		free (wad_base);
 	wad_base = COM_LoadMallocFile (filename, NULL);
+#ifdef __APPLE__
+	/* Basedir still inside a Gatekeeper translocation mount: Sys_GetBasedir
+	 * could not map it back (sys_sdl_unix.c). Say what fixes it. */
+	if (!wad_base && strstr(com_basedir, "/AppTranslocation/"))
+		Sys_Error ("W_LoadWadFile: couldn't load %s\n\n"
+			   "macOS is running Quakespasm.app from a temporary read-only copy "
+			   "(App Translocation), so it cannot see the id1 folder next to it.\n\n"
+			   "Fix: open the Quakespasm folder and run \"Fix Launch Problems.command\" once, "
+			   "or put the whole Quakespasm folder in /Applications using the Finder.",
+			   filename);
+#endif
 	if (!wad_base)
 		Sys_Error ("W_LoadWadFile: couldn't load %s\n\n"
 			   "Basedir is: %s\n\n"

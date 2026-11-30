@@ -3,6 +3,10 @@
 Search by ticket or date; entries are newest first.
 Archive: `docs/archive/BUGFIXES.md`.
 
+## 2026-11-30 App Translocation: basedir still came from the translocated argv[0] (issue #35 fix was chdir-only)
+A fresh v1.15.24 DMG install on Apple Silicon failed with "couldn't load gfx.wad, Basedir is .../AppTranslocation/.../d". AppController.m resolved the translocated path only for its chdir; `Sys_GetBasedir` (sys_sdl_unix.c) takes realpath(argv[0]), still the translocated copy, and the native arm64 slice has no launcher at all. The DMG's Fix Launch Problems.command was the only way out.
+Fix: `Sys_GetBasedir` maps the .app back with SecTranslocateIsTranslocatedURL / SecTranslocateCreateOriginalPathForURL (dlsym, no-op before 10.12 and on every PowerPC/Lion SDK); unresolved, it tries ~/Library/Application Support/Quakespasm and /Applications/Quakespasm, and the gfx.wad error then names App Translocation and the fix. Compile-checked against the 10.3.9 SDK; the 10.12+ path needs a quarantined launch on modern macOS (pending).
+
 ## 2026-11-30 file(1) assumed present; Linux CI red on the perf-reuse compile test
 `stage-app.sh` found the Mach-O files to check for a valid signature with `file | grep Mach-O`; with no file(1) it checked none and passed. It now tests the header magic (`_is_macho`; a Java .class is not Mach-O). The informational `file` calls in build.sh and build-linux.sh are guarded by `command -v file`. tests/perf-reuse-check.py compiles Quake sources that include SDL2/SDL.h: it prints SKIP and exits 0 where clang or the SDL2 headers are missing, and build-linux.yml installs libsdl2-dev so CI runs the compile. Tests: tests/test-deploy-stage.sh (unsigned Mach-O named without file(1), .class skipped).
 
