@@ -1840,7 +1840,7 @@ static void GL_Init (void)
 	// Macmini3,1's first-ever run SIGSEGV'd inside the multi-threaded GL
 	// engine's own command-processing threads (GeForceGLDriver /
 	// gleCmdProcessorPTHREAD / glDrawElements_UnpackThread), not inside
-	// application code -- see benchmarks/crashlogs/mini-sl_2026-08-23-105451.crash.
+	// application code -- see benchmarks/crashlogs/intel-mini-snowleopard_2026-08-23-105451.crash.
 	// A later hard reboot was needed after a normal Finder double-click
 	// launch, so this is a real driver-level fault, not a benign hang.
 	// Scoped to the exact renderer string actually observed crashing, not

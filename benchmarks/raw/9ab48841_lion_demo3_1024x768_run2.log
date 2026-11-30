@@ -1,7 +1,7 @@
 LOG started on: 05/09/2026 06:33:13 
 Playing registered version.
 Console initialized.
-UDP_Init: skipping gethostbyname for IntelMacMini233.local
+UDP_Init: skipping gethostbyname for intel-mini-lion
 UDP Initialized
 Exe: 06:32:18 May  9 2026
 256.0 megabyte heap

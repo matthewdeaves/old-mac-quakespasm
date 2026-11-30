@@ -1,7 +1,7 @@
 LOG started on: 08/23/2026 22:13:08 
 Playing registered version.
 Console initialized.
-UDP_Init: skipping gethostbyname for Hayleys-MacBook-Air.local
+UDP_Init: skipping gethostbyname for arm64-laptop.local
 UDP Initialized
 Exe: 22:13:06 Aug 23 2026
 256.0 megabyte heap
