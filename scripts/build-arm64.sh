@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # build-arm64.sh: build the arm64 (Apple Silicon) slice.
 #
-# This one runs HERE, on the orchestration Mac, not on an Intel Lion mini.
+# This one runs on an Apple Silicon Mac with Xcode, not on an Intel Lion mini:
 # Lion's Xcode 4.6 toolchain predates arm64 by seven years and cannot target
 # it at all, so unlike the other five slices this cannot be a `build.sh`
-# target: build.sh rsyncs to the mini and compiles there. Same split the
-# sister Half-Life port uses (its docs/adr/0001 amendment).
+# target: build.sh rsyncs to the mini and compiles there. From the Linux box,
+# scripts/arm64-lease.sh runs it on a leased Apple Silicon VM (docs/RELEASE.md).
 #
 # usage: scripts/build-arm64.sh
+# env:   QS_SOURCE_STAMP  the source stamp to record, computed beforehand on the
+#                         Linux box over the full tree (scripts/arm64-bundle.sh).
+#                         Set on a leased VM that has no build-host checkout; unset,
+#                         the stamp is computed here over this tree.
 # post:  build/quakespasm-arm64 present, ad-hoc signed, arm64-only
 #
 # The arm64 slice is the ONLY one that links SDL2 rather than SDL 1.2.
@@ -28,10 +32,12 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# shellcheck source=/dev/null
-. "$("$REPO_ROOT/scripts/shared.sh" --resolve source-stamp.sh)"
-. "$REPO_ROOT/scripts/source-stamp-excludes.sh"
 cd "$REPO_ROOT"
+if [ -z "${QS_SOURCE_STAMP:-}" ]; then
+  # shellcheck source=/dev/null
+  . "$("$REPO_ROOT/scripts/shared.sh" --resolve source-stamp.sh)"
+  . "$REPO_ROOT/scripts/source-stamp-excludes.sh"
+fi
 
 if [ "$(uname -m)" != "arm64" ]; then
   echo "[build-arm64] this box is $(uname -m), not arm64." >&2
@@ -110,5 +116,9 @@ file build/quakespasm-arm64
 # either leaves no stamp.
 STAMP_DIR="$REPO_ROOT/build/stamps/arm64"
 mkdir -p "$STAMP_DIR"
-source_stamp_write "$STAMP_DIR" "$(source_stamp_compute "$REPO_ROOT" "$SOURCE_STAMP_EXCLUDES")"
-echo "[build-arm64] source stamp $(source_stamp_read "$STAMP_DIR" | cut -c1-12) → build/stamps/arm64"
+if [ -n "${QS_SOURCE_STAMP:-}" ]; then
+  printf '%s\n' "$QS_SOURCE_STAMP" > "$STAMP_DIR/SOURCE-STAMP"
+else
+  source_stamp_write "$STAMP_DIR" "$(source_stamp_compute "$REPO_ROOT" "$SOURCE_STAMP_EXCLUDES")"
+fi
+echo "[build-arm64] source stamp $(head -n1 "$STAMP_DIR/SOURCE-STAMP" | cut -c1-12) → build/stamps/arm64"
