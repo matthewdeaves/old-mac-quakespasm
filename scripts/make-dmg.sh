@@ -238,6 +238,13 @@ on retro Macs from 1999 to today. ONE universal binary (PowerPC G3 + PowerPC
 G4/AltiVec + PowerPC G5/970 + Intel i386 + Intel x86_64 + Apple Silicon arm64); the right code slice and the
 right per-machine visual/perf config are picked automatically at launch.
 
+FULLSCREEN
+----------
+The game starts fullscreen at your desktop's current resolution, with no
+display mode switch, on every Mac except the G3, which starts at 800x600 (the
+speed that suits its Rage 128 graphics). To play windowed on a G3 or G5, choose
+it in Options and restart the game. Alt-Enter toggles windowed on the other Macs.
+
 WHICH MAC OS X YOU NEED
 -----------------------
 The slice is chosen by CPU, and the OS plays no part in that choice, so each
