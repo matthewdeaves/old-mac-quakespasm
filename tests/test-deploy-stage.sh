@@ -99,12 +99,14 @@ FAKE_NO_RESOLVE=1 run_deploy && bad "deploy continued without the quarantine scr
 
 # ---- ensure-subtype.sh: re-stamps a drifted PPC slice, leaves x86 alone ----
 hdr () { printf '\376\355\372\316\000\000\000\022\000\000\000\%03o' "$1"; }
+# A sandbox copy whose macho-archs.sh is $MACHO, so public CI (no build-host checkout) runs it too.
+es="$tmp/es"; mkdir -p "$es"; cp "$here/scripts/ensure-subtype.sh" "$es/"; cp "$MACHO" "$es/macho-archs.sh"
 hdr 0 > "$tmp/g4"
-sh_out=$(bash "$here/scripts/ensure-subtype.sh" "$tmp/g4" g4 2>&1) || bad "ensure-subtype g4: $sh_out"
+sh_out=$(bash "$es/ensure-subtype.sh" "$tmp/g4" g4 2>&1) || bad "ensure-subtype g4: $sh_out"
 [ "$(sh "$MACHO" "$tmp/g4")" = ppc7400 ] && ok "ensure-subtype re-stamps ALL to ppc7400" || bad "g4 restamp"
-hdr 100 > "$tmp/g5"; bash "$here/scripts/ensure-subtype.sh" "$tmp/g5" g5 >/dev/null 2>&1 && [ "$(sh "$MACHO" "$tmp/g5")" = ppc970 ] && ok "ensure-subtype keeps a correct ppc970" || bad "g5 keep"
-printf 'junk' > "$tmp/lion"; bash "$here/scripts/ensure-subtype.sh" "$tmp/lion" lion >/dev/null 2>&1 && ok "ensure-subtype ignores x86 targets" || bad "lion target"
-printf 'junk' > "$tmp/bad"; bash "$here/scripts/ensure-subtype.sh" "$tmp/bad" g3 >/dev/null 2>&1 && bad "ensure-subtype accepted a non-Mach-O" || ok "ensure-subtype fails on a non-Mach-O"
+hdr 100 > "$tmp/g5"; bash "$es/ensure-subtype.sh" "$tmp/g5" g5 >/dev/null 2>&1 && [ "$(sh "$MACHO" "$tmp/g5")" = ppc970 ] && ok "ensure-subtype keeps a correct ppc970" || bad "g5 keep"
+printf 'junk' > "$tmp/lion"; bash "$es/ensure-subtype.sh" "$tmp/lion" lion >/dev/null 2>&1 && ok "ensure-subtype ignores x86 targets" || bad "lion target"
+printf 'junk' > "$tmp/bad"; bash "$es/ensure-subtype.sh" "$tmp/bad" g3 >/dev/null 2>&1 && bad "ensure-subtype accepted a non-Mach-O" || ok "ensure-subtype fails on a non-Mach-O"
 
 # ---- build-fat.sh: stamp gate, missing slice, lipo readback ----
 f="$tmp/fat"; mkdir -p "$f/scripts" "$f/build"
