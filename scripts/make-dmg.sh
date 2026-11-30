@@ -235,7 +235,7 @@ QuakeSpasm - Old-Mac fat build ($VERSION)
 
 A QuakeSpasm fork tuned to look as good as possible while staying playable
 on retro Macs from 1999 to today. ONE universal binary (PowerPC G3 + PowerPC
-G4/AltiVec + PowerPC G5/970 + Intel i386 + Intel x86_64); the right code slice and the
+G4/AltiVec + PowerPC G5/970 + Intel i386 + Intel x86_64 + Apple Silicon arm64); the right code slice and the
 right per-machine visual/perf config are picked automatically at launch.
 
 WHICH MAC OS X YOU NEED
@@ -253,18 +253,14 @@ has been run on real hardware - there is no such machine here to try it on. The
 G5 line is a genuine floor, not an untested gap: its slice needs 10.5.
 
 32-bit Intel Macs (Core Solo / Core Duo) run the i386 slice on 10.4.11 Tiger or later (untested on hardware).
-On Apple Silicon the Intel slice runs under Rosetta 2; there is no native arm64
-slice.
+Apple Silicon Macs run the native arm64 slice (macOS 11 or later).
 
 WHAT'S NEW in $VERSION
 ----------------------
-* The G3 slice is now tested on Tiger as well as Panther. Every PowerPC slice
-  carries its exact CPU subtype (ppc750 / ppc7400 / ppc970), which is what lets
-  Tiger and Leopard grade the fat binary correctly on a G3.
-* The G4 slice is built for 10.3.9 instead of 10.4, so a G4 left on Panther can
-  load it. AltiVec is unchanged and the Tiger G4s bench identically.
-* The Intel slice is built for 10.6 instead of 10.7, covering 64-bit Macs left
-  on Snow Leopard.
+* A native Apple Silicon (arm64) slice, so M-series Macs no longer need Rosetta 2.
+* Core controls (W/S, arrows, jump, fire, weapon keys, mouse look) are bound on
+  every launch, so a saved config can no longer leave you without them.
+* The app is ad-hoc code-signed (not notarized), see GATEKEEPER below.
 
 INSTALL
 -------
@@ -281,8 +277,8 @@ double-clicked, see TROUBLESHOOTING below.
 
 GATEKEEPER (modern macOS)
 --------------------------
-The bundle is unsigned (no paid Apple Developer ID), so macOS quarantines
-whatever you download. The first time you run anything unsigned from a new
+The bundle is ad-hoc signed but not notarized (no paid Apple Developer ID), so macOS quarantines
+whatever you download. The first time you run anything not notarized from a new
 location -- the app, or the fix script below -- right-click it and choose
 Open instead of double-clicking; that one click can't be removed without
 notarization we don't have. Not needed on Panther / Tiger / Lion, which
