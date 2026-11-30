@@ -335,6 +335,17 @@ Project: https://github.com/matthewdeaves/old-mac-quakespasm
 License: GPL-2.0-or-later (see the project repo).
 EOF
 
+# Inside the one folder a player drags out: the same README, the controls, and a
+# note in id1/ saying where the game data goes (no game data is shipped).
+cp "$IMG/README.txt" "$GAMEDIR/README.txt"
+sed '/^Self-healing:/,$d' "$REPO_ROOT/docs/CONTROLS.md" > "$GAMEDIR/CONTROLS.txt"
+cat > "$GAMEDIR/id1/PUT-YOUR-QUAKE-PAK-FILES-HERE.txt" <<'NOTE'
+Put your Quake game data in this folder, named exactly:
+    pak0.pak   (shareware or registered)
+    pak1.pak   (registered only)
+Registered Quake is on Steam and GOG. Keep this folder named id1 (lower case).
+NOTE
+
 # ---- build the .dmg on a Mac, with END-TO-END content verification -------
 # `hdiutil verify` only checks the container's own checksum, not that the
 # stored bytes match our source (BUGFIXES.md 2026-11-29 "DMG byte-flip"). So
