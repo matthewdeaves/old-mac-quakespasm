@@ -238,6 +238,10 @@ on retro Macs from 1999 to today. ONE universal binary (PowerPC G3 + PowerPC
 G4/AltiVec + PowerPC G5/970 + Intel i386 + Intel x86_64 + Apple Silicon arm64); the right code slice and the
 right per-machine visual/perf config are picked automatically at launch.
 
+IMPORTANT - macOS 10.12 or later (including Apple Silicon): if the game can't
+find its data or won't open, run "Fix Launch Problems.command" (in the
+Quakespasm folder) once. Right-click it and choose Open the first time.
+
 WHICH MAC OS X YOU NEED
 -----------------------
 The slice is chosen by CPU, and the OS plays no part in that choice, so each
