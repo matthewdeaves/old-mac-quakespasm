@@ -40,13 +40,37 @@ cd "$REPO_ROOT"
 . "$REPO_ROOT/scripts/stage-app.sh"
 
 VERSION="${1:-$(git rev-parse --short HEAD)}"
+
+# Release gates, run on the DMG this script just built (staged leg and local leg alike).
+# 1. Controls gate: the DMG must ship working keyboard and mouse defaults
+#    (old-mac-build-host docs/controls-gate.md). A failure removes the DMG: nothing is published.
+# 2. Notarisation precheck (old-mac-build-host docs/notarization.md): output saved next to the DMG
+#    as dist/<dmg>.notary-precheck.txt and attached to the GitHub draft. A FAIL does not block an
+#    ad-hoc Classic-Mac draft, but is printed loudly and the draft must say "not notarisable as
+#    is: notary-precheck FAIL, see attached"; such a draft is never handed to PlayBook. It needs
+#    7z + python3: run this script on u26 inside oldmac-tools:local if they are missing.
+release_gates() {
+  local dmg="$1" rpt
+  "$REPO_ROOT/scripts/check-controls.sh" "$dmg" || {
+    echo "[make-dmg] FATAL: controls gate failed for $dmg" >&2; rm -f "$dmg"; exit 1; }
+  rpt="${dmg%.dmg}.notary-precheck.txt"
+  local rc=0
+  "$REPO_ROOT/scripts/notary-precheck.sh" "$dmg" > "$rpt" 2>&1 || rc=$?
+  if [ "$rc" = 0 ]; then
+    echo "[make-dmg] notary-precheck: PASS (output: $rpt)"
+  else
+    cat "$rpt" >&2
+    echo "[make-dmg] !!! notary-precheck FAILED or could not run (exit $rc): not notarisable as is." >&2
+    echo "[make-dmg] !!! Note it in the draft body, attach $rpt, never hand this draft to PlayBook." >&2
+  fi
+}
 # DMG_HOST unset: auto-pick the first REACHABLE Tiger box, so one powered-off
 # host does not break the default.
 # fleet aliases whose OS (fleet-hosts.sh --os) matches the grep pattern $1
 _fleet_os() {
   local a
   for a in $("$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --role bench 2>/dev/null); do
-    "$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --os "$a" 2>/dev/null | grep -q "$1" && echo "$a"
+    "$REPO_ROOT/scripts/shared.sh" fleet-hosts.sh --os "$a" 2>/dev/null | grep "$1" >/dev/null && echo "$a"
   done
   return 0
 }
@@ -184,14 +208,7 @@ if [ -z "${_QS_DMG_STAGED:-}" ]; then
         echo "[make-dmg] FATAL: scp from $DMG_STAGE_HOST corrupted $OUT ($RMT_FETCH_MD5 != $LCL_FETCH_MD5)" >&2
         exit 1
       }
-# Controls gate: the DMG must ship working keyboard and mouse defaults
-# (old-mac-build-host docs/controls-gate.md). Skipped with a note only while the
-# pinned shared scripts predate check-controls.sh; a pin bump makes it fatal.
-if scripts/shared.sh --resolve check-controls.sh >/dev/null 2>&1; then
-  "$(dirname "$0")/check-controls.sh" "$OUT" || { echo "[make-dmg] FATAL: controls gate failed for $OUT" >&2; exit 1; }
-else
-  echo "[make-dmg] note: pinned shared scripts predate check-controls.sh; controls gate skipped" >&2
-fi
+      release_gates "$OUT"
       echo "[make-dmg] OK - $OUT (staged + shipped via $DMG_STAGE_HOST)"
       ls -lh "$OUT"
       exit 0
@@ -416,7 +433,7 @@ while [ "$attempt" -lt 3 ]; do
   # UDZO = zlib-compressed read-only image; widest compatibility incl. Panther.
   ssh $SSH_OPTS "$DMG_HOST" "rm -f '$REMOTE/out.dmg' && \
     hdiutil create -volname '$VOLNAME' -srcfolder '$REMOTE/img' \
-      -ov -format UDZO '$REMOTE/out.dmg' && \
+      -ov -format UDZO -fs HFS+ -layout SPUD '$REMOTE/out.dmg' && \
     hdiutil verify '$REMOTE/out.dmg' >/dev/null"
 
   # md5 the binaries INSIDE the finished image: attach (device + mount point
@@ -459,5 +476,6 @@ LCL_DMG_MD5=$(_md5 "$OUT")
   exit 1
 }
 
+release_gates "$OUT"
 echo "[make-dmg] OK - $OUT (container md5 $LCL_DMG_MD5, contents verified vs source)"
 ls -lh "$OUT"

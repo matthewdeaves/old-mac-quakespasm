@@ -328,7 +328,7 @@ CONTAINER_SCRIPT
 chmod +x "$WORK/build-in-container.sh"
 
 echo "[server] compiling in container"
-docker run --rm --platform "$DOCKER_PLATFORM" \
+docker run --rm --init --platform "$DOCKER_PLATFORM" \
 	-v "$WORK:/work" -w /work \
 	"$IMAGE" /work/build-in-container.sh
 
