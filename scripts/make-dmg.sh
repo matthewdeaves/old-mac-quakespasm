@@ -246,6 +246,17 @@ on retro Macs from 1999 to today. ONE universal binary (PowerPC G3 + PowerPC
 G4/AltiVec + PowerPC G5/970 + Intel i386 + Intel x86_64 + Apple Silicon arm64); the right code slice and the
 right per-machine visual/perf config are picked automatically at launch.
 
+IMPORTANT - macOS 10.12 or later (including Apple Silicon): if the game can't
+find its data or won't open, run "Fix Launch Problems.command" (in the
+Quakespasm folder) once. Right-click it and choose Open the first time.
+
+FULLSCREEN
+----------
+The game starts fullscreen at your desktop's current resolution, with no
+display mode switch, on every Mac except the G3, which starts at 800x600 (the
+speed that suits its Rage 128 graphics). To play windowed on a G3 or G5, choose
+it in Options and restart the game. Alt-Enter toggles windowed on the other Macs.
+
 WHICH MAC OS X YOU NEED
 -----------------------
 The slice is chosen by CPU, and the OS plays no part in that choice, so each
@@ -331,6 +342,17 @@ is a runtime cvar or launch -flag, so nothing is locked in.
 Project: https://github.com/matthewdeaves/old-mac-quakespasm
 License: GPL-2.0-or-later (see the project repo).
 EOF
+
+# Inside the one folder a player drags out: the same README, the controls, and a
+# note in id1/ saying where the game data goes (no game data is shipped).
+cp "$IMG/README.txt" "$GAMEDIR/README.txt"
+sed '/^Self-healing:/,$d' "$REPO_ROOT/docs/CONTROLS.md" > "$GAMEDIR/CONTROLS.txt"
+cat > "$GAMEDIR/id1/PUT-YOUR-QUAKE-PAK-FILES-HERE.txt" <<'NOTE'
+Put your Quake game data in this folder, named exactly:
+    pak0.pak   (shareware or registered)
+    pak1.pak   (registered only)
+Registered Quake is on Steam and GOG. Keep this folder named id1 (lower case).
+NOTE
 
 # ---- build the .dmg on a Mac, with END-TO-END content verification -------
 # `hdiutil verify` only checks the container's own checksum, not that the
