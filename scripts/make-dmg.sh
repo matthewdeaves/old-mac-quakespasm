@@ -246,13 +246,6 @@ stage_app "$APP" "$BIN" "$QS_PORT_VERSION"
 # Engine's own pak (menu/UI assets) ships in the gamedir root, beside id1/.
 cp    "$REPO_ROOT/Quake/quakespasm.pak" "$GAMEDIR/"
 
-# Launch-fix script (issue: 2019 iMac DMG launch, 2026-09-02; folder-drag
-# rework same day). Self-contained -- see the script's own header for why it
-# does not depend on a sidecar copy of clear-launch-quarantine.sh. Lives
-# INSIDE $GAMEDIR, next to Quakespasm.app, so it travels with a single
-# folder-drag.
-cp "$REPO_ROOT/scripts/bundle/Fix-Launch-Problems.command" "$GAMEDIR/Fix Launch Problems.command"
-chmod +x "$GAMEDIR/Fix Launch Problems.command"
 # ---- user-facing README inside the image ---------------------------------
 cat > "$IMG/README.txt" <<EOF
 QuakeSpasm - Old-Mac fat build ($VERSION)
@@ -262,10 +255,6 @@ A QuakeSpasm fork tuned to look as good as possible while staying playable
 on retro Macs from 1999 to today. ONE universal binary (PowerPC G3 + PowerPC
 G4/AltiVec + PowerPC G5/970 + Intel i386 + Intel x86_64 + Apple Silicon arm64); the right code slice and the
 right per-machine visual/perf config are picked automatically at launch.
-
-IMPORTANT - macOS 10.12 or later (including Apple Silicon): if the game can't
-find its data or won't open, run "Fix Launch Problems.command" (in the
-Quakespasm folder) once. Right-click it and choose Open the first time.
 
 FULLSCREEN
 ----------
@@ -296,7 +285,6 @@ WHAT'S NEW in $VERSION
 * A native Apple Silicon (arm64) slice, so M-series Macs no longer need Rosetta 2.
 * Core controls (W/S, arrows, jump, fire, weapon keys, mouse look) are bound on
   every launch, so a saved config can no longer leave you without them.
-* The app is ad-hoc code-signed (not notarized), see GATEKEEPER below.
 
 INSTALL
 -------
@@ -319,34 +307,6 @@ jumps, C crouches, SHIFT runs, MOUSE1 or CTRL fires, 1-8 or the mouse wheel
 change weapon, TAB shows scores, T chats, ESC opens the menu, ~ opens the
 console, F12 saves a screenshot to the Desktop. The mouse looks around by
 default (not inverted); change anything in Options > Controls.
-
-If it shows an error about gfx.wad, or does nothing at all when
-double-clicked, see TROUBLESHOOTING below.
-
-GATEKEEPER (modern macOS)
---------------------------
-The bundle is ad-hoc signed but not notarized (no paid Apple Developer ID), so macOS quarantines
-whatever you download. The first time you run anything not notarized from a new
-location -- the app, or the fix script below -- right-click it and choose
-Open instead of double-clicking; that one click can't be removed without
-notarization we don't have. Not needed on Panther / Tiger / Lion, which
-predate Gatekeeper.
-
-TROUBLESHOOTING: "couldn't load gfx.wad" / Basedir is .../AppTranslocation/...
--------------------------------------------------------------------------------
-Only possible on macOS 10.12 Sierra or later. This means Quakespasm.app still
-carries the quarantine flag from being downloaded, and macOS ran it from a
-temporary sandboxed copy instead of its real folder, so it can't see its own
-data files next to it. Fix: open the "Quakespasm" folder and right-click "Fix
-Launch Problems.command", choose Open once (see GATEKEEPER above), then try
-Quakespasm.app again. Or from Terminal, inside that same folder:
-    xattr -dr com.apple.quarantine .
-This only needs doing once per copy of the game.
-
-On Panther, Tiger, Leopard or Lion this cannot happen -- those all predate
-App Translocation -- so "Fix Launch Problems.command" isn't needed there.
-Running it anyway is safe: it checks the OS version itself and tells you so
-instead of working through steps that would only ever be a no-op.
 
 PER-MACHINE CONFIG
 ------------------

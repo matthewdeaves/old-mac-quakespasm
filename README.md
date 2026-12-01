@@ -36,11 +36,9 @@ No game data is in the DMG. Registered Quake is sold on Steam and GOG.
 
 ## Install
 
-1. Open the DMG and drag the whole `Quakespasm` folder (not only the `.app`) to `/Applications`. It holds `Quakespasm.app`, `quakespasm.pak`, an empty `id1/` and `Fix Launch Problems.command`.
+1. Open the DMG and drag the whole `Quakespasm` folder (not only the `.app`) to `/Applications`. It holds `Quakespasm.app`, `quakespasm.pak` and an empty `id1/`.
 2. Put the game data in its `id1/` folder.
 3. Double-click `Quakespasm.app`.
-
-If the game shows `couldn't load gfx.wad` or does not open on macOS 10.12 or later, App Translocation is hiding `id1/`. Right-click `Fix Launch Problems.command` and choose Open, once, then start the app again. The manual equivalent, run inside the folder, is `xattr -dr com.apple.quarantine .`. Not needed before 10.12.
 
 If you keep the folder on the Desktop, macOS asks for folder access on each launch of an app it cannot identify consistently; `/Applications` avoids the prompt.
 
