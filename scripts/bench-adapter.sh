@@ -116,7 +116,7 @@ cat $SMOKE_LOG 2>/dev/null" 2>&1)"; rc=$?
 }
 
 # The launch above blocks until the fps line lands or the timeout elapses,
-# then TERM-grace-KILLs the engine itself (ADR 0007: never a bare KILL in
+# then sends the engine one TERM (ADR 0007: never KILL in
 # fullscreen), so nothing is left running for bench-evidence.sh to sample by
 # the time bench_launch returns -- same reasoning as quake3's pilot adapter.
 bench_liveness() {

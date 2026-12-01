@@ -39,7 +39,7 @@ stage_app() {
 	[ "$got" = "$ver" ] || { echo "stage-app: CFBundleVersion is '$got', expected '$ver'" >&2; return 1; }
 	echo "stage-app: bundle version 0.97.0-oldmac-$ver"
 	cp "$root/MacOSX/QuakeSpasm.icns" "$app/Contents/Resources/"
-	cp -r "$root/MacOSX/English.lproj" "$app/Contents/Resources/"
+	cp -R "$root/MacOSX/English.lproj" "$app/Contents/Resources/"
 	cp "$root/MacOSX/codecs/lib"/*.dylib "$app/Contents/MacOS/"
 	# cp -a, not -r: -r follows the framework's Versions/Current symlink, which
 	# flattens it and makes codesign refuse the bundle.

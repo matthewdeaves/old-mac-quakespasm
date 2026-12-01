@@ -89,7 +89,7 @@ cleanup () {
   # config restore, then the staged autoexec so a manual launch of the staged
   # app doesn't inherit bench state.
   if [ -n "${PID:-}" ] && kill -0 "$PID" 2>/dev/null; then
-    kill -TERM "$PID" 2>/dev/null; sleep 2; kill -KILL "$PID" 2>/dev/null
+    kill -TERM "$PID" 2>/dev/null; sleep 2   # one TERM, never KILL
   fi
   if [ -f "$BASE/id1/config.cfg.qsbench-orig" ]; then
     mv -f "$BASE/id1/config.cfg.qsbench-orig" "$BASE/id1/config.cfg"
@@ -125,8 +125,8 @@ for i in $(seq 1 "$RUNS"); do
     if [ -f "$BASE/qconsole.log" ] && grep -q 'frames.*seconds.*fps\|Quake Error' "$BASE/qconsole.log" 2>/dev/null; then break; fi
     sleep 1; j=$((j+1))
   done
-  kill -TERM "$PID" 2>/dev/null || true; sleep 1; kill -KILL "$PID" 2>/dev/null || true
-  wait "$PID" 2>/dev/null || true
+  kill -TERM "$PID" 2>/dev/null || true; sleep 2   # one TERM, never KILL
+  kill -0 "$PID" 2>/dev/null || wait "$PID" 2>/dev/null || true
   PID=""
 
   CVAR_TAG=""

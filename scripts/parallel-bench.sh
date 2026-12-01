@@ -102,16 +102,14 @@ fi
 # running. Both checked in this repo's copy of the picker. So a script that is a
 # STEP INSIDE already-claimed work must not re-claim, and the guard is what
 # tells the two cases apart.
-echo "[parallel-bench] pre-flight: clearing stale quakespasm processes (TERM-grace-KILL — Rage 128 LUT fix)"
+echo "[parallel-bench] pre-flight: clearing stale quakespasm processes (one TERM, never KILL: ADR 0007)"
 _PICK="$REPO_ROOT/scripts/shared.sh"
 for LEG in "${ACTIVE_LEGS[@]}"; do
   if [ "${RETRO_BENCH_LOCK:-}" != "$LEG" ] && [ "${BENCH_NO_LOCK:-0}" != 1 ] && [ -x "$_PICK" ]; then
     "$_PICK" pick-bench-host.sh --run "$LEG" "preflight" -- \
-      ssh $SSH_OPTS "$LEG" 'if killall -TERM quakespasm 2>/dev/null; then sleep 2; fi
-        killall -KILL quakespasm 2>/dev/null || true' &
+      ssh $SSH_OPTS "$LEG" 'killall -TERM quakespasm 2>/dev/null && sleep 2; true' &
   else
-    ssh $SSH_OPTS "$LEG" 'if killall -TERM quakespasm 2>/dev/null; then sleep 2; fi
-      killall -KILL quakespasm 2>/dev/null || true' &
+    ssh $SSH_OPTS "$LEG" 'killall -TERM quakespasm 2>/dev/null && sleep 2; true' &
   fi
 done
 wait

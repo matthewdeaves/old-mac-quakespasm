@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# pre-push: run the gate unless scripts/push.sh already passed it for this exact tree.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO" || exit 1
+PASSED="$(git rev-parse --git-path gate-passed)"
+if [ -z "$(git status --porcelain)" ] && [ "$(cat "$PASSED" 2>/dev/null)" = "$(git rev-parse 'HEAD^{tree}')" ]; then
+	exit 0
+fi
+exec bash tests/gate.sh </dev/null
