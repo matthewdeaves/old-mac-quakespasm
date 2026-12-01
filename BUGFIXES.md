@@ -3,6 +3,9 @@
 Search by ticket or date; entries are newest first.
 Archive: `docs/archive/BUGFIXES.md`.
 
+## 2026-12-01 Fix Launch Problems.command removed from the DMG
+Matt's decision: notarised apps find their data without the helper (tested on Apple Silicon), so it no longer ships. Removed `scripts/bundle/Fix-Launch-Problems.command`, its copy in `make-dmg.sh`, and the helper, GATEKEEPER and TROUBLESHOOTING text in the in-DMG README.txt and README.md. `scripts/dmg-port.conf` keeps the name as an optional owned path (`'Fix Launch Problems.command?'`) so deploys delete it from existing installs. The build-side quarantine clear in `make-dmg.sh` and `deploy.sh` is unchanged.
+
 ## 2026-12-01 codec x86_64 slices linked against the 10.8 SDK failed notarisation
 Apple's notary rejected the x86_64 slices of libogg, libvorbis, libvorbisfile, libFLAC, libmad and libopus: "SDK older than 10.9" (minos 10.6, sdk 10.8).
 A first rebuild with the 10.10 SDK on the Lion minis wrote no version command at all, which only passes by accident; the cause was a clang that ignored the SDK for some libs (libmad linked libSystem 159.1.0, not 1213.0.0).

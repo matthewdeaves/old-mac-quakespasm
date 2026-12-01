@@ -10,7 +10,7 @@ One fat `Quakespasm.app` for PowerPC, Intel and Apple Silicon, from Mac OS X 10.
 - Issues: do not file or track GitHub issues or tickets. Fix obvious work in a commit or PR; record a fixed bug in BUGFIXES.md and a failed experiment in MISTAKES.md; anything that needs Matt (a decision, a device check, a real-hardware test) goes in the session's final report.
 - Keep both named commit-level CI workflows, `build-mac.yml` and `build-linux.yml`; they were deleted on 2026-08-28 (see docs/TESTS.md).
 - Each agent works in its own git worktree (`git worktree add`); never run tests or commit in a checkout another agent is using, because they would run over, or commit, that agent's unfinished changes.
-- Release signing: Developer ID notarisation is PlayBook's job on Matt's Mac; read old-mac-build-host `docs/notarization.md` (summary in `docs/RELEASE.md`). Ad-hoc builds are not notarisable and ship as Classic-Mac DMGs. Keep "Fix Launch Problems.command".
+- Release signing: Developer ID notarisation is PlayBook's job on Matt's Mac; read old-mac-build-host `docs/notarization.md` (summary in `docs/RELEASE.md`). Ad-hoc builds are not notarisable and ship as Classic-Mac DMGs.
 - Never KILL a game (one TERM); every `docker run` of fleet tooling uses `--init`; fleet work only inside a picker claim.
 
 ## Gate
