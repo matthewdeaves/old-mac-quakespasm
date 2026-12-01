@@ -3,6 +3,11 @@
 Search by ticket or date; entries are newest first.
 Archive: `docs/archive/BUGFIXES.md`.
 
+## 2026-12-01 codec x86_64 slices linked against the 10.8 SDK failed notarisation
+Apple's notary rejected the x86_64 slices of libogg, libvorbis, libvorbisfile, libFLAC, libmad and libopus: "SDK older than 10.9" (minos 10.6, sdk 10.8).
+A first rebuild with the 10.10 SDK on the Lion minis wrote no version command at all, which only passes by accident; the cause was a clang that ignored the SDK for some libs (libmad linked libSystem 159.1.0, not 1213.0.0).
+Fix: build with the Xcode toolchain first on PATH and the SDK flags on CC, CFLAGS and LDFLAGS, then check every lib for libSystem 1213.0.0 and a version command (`scripts/rebuild-codecs-x86_64.sh`). Result: minos 10.6, sdk 10.10; other slices byte-identical. Audio proven by playing ogg, flac, mp3 and opus tracks on Snow Leopard, Lion and Tiger PPC.
+
 ## 2026-11-30 file(1) assumed present; Linux CI red on the perf-reuse compile test
 `stage-app.sh` found the Mach-O files to check for a valid signature with `file | grep Mach-O`; with no file(1) it checked none and passed. It now tests the header magic (`_is_macho`; a Java .class is not Mach-O). The informational `file` calls in build.sh and build-linux.sh are guarded by `command -v file`. tests/perf-reuse-check.py compiles Quake sources that include SDL2/SDL.h: it prints SKIP and exits 0 where clang or the SDL2 headers are missing, and build-linux.yml installs libsdl2-dev so CI runs the compile. Tests: tests/test-deploy-stage.sh (unsigned Mach-O named without file(1), .class skipped).
 
