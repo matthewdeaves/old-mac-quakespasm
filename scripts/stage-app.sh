@@ -21,6 +21,18 @@ _is_macho() {
 	esac
 }
 
+# codesign refuses loose files at a versioned framework's root: move every
+# non-symlink other than Versions into Versions/A/Resources. Idempotent.
+tidy_framework() {
+	local fw="$1" stray
+	for stray in "$fw"/*; do
+		[ -L "$stray" ] && continue
+		[ "$(basename "$stray")" = Versions ] && continue
+		mkdir -p "$fw/Versions/A/Resources"
+		mv "$stray" "$fw/Versions/A/Resources/"
+	done
+}
+
 # autoexec cfgs ship comment-stripped: Cbuf_Execute splits on ';' before it
 # looks for '//', so a semicolon in a comment would run the rest of the line.
 # They land in Resources/ BEFORE sign_app, which seals Resources at sign time.
@@ -44,6 +56,9 @@ stage_app() {
 	# cp -a, not -r: -r follows the framework's Versions/Current symlink, which
 	# flattens it and makes codesign refuse the bundle.
 	cp -a "$root/MacOSX/SDL.framework" "$app/Contents/MacOS/"
+	# Tidy here, not only in sign_app: a bundle staged where codesign is missing
+	# goes on to be Developer ID signed elsewhere, and must already be signable.
+	tidy_framework "$app/Contents/MacOS/SDL.framework"
 	cp "$bin" "$app/Contents/MacOS/quakespasm"
 	chmod +x "$app/Contents/MacOS/quakespasm"
 	for cfg in "$root"/scripts/bundle/autoexec-*.cfg; do
@@ -56,7 +71,7 @@ stage_app() {
 # codec dylibs are signed-then-lipo'd, so they are re-signed here. Nested code
 # first, the .app last. No codesign (Tiger/Lion hosts): skipped with a note.
 sign_app() {
-	local app="$1" f fw stray bad
+	local app="$1" f fw bad
 	command -v codesign >/dev/null 2>&1 || {
 		echo "stage-app: no codesign here; the bundle will NOT run on Apple Silicon" >&2; return 0; }
 	find "$app" -type f -name '*.dylib' -not -path '*.framework/*' -print0 |
@@ -66,13 +81,7 @@ sign_app() {
 		done
 	for fw in "$app"/Contents/MacOS/*.framework "$app"/Contents/Frameworks/*.framework; do
 		[ -d "$fw" ] || continue
-		# codesign refuses loose files at a versioned framework's root.
-		for stray in "$fw"/*; do
-			[ -L "$stray" ] && continue
-			[ "$(basename "$stray")" = Versions ] && continue
-			mkdir -p "$fw/Versions/A/Resources"
-			mv "$stray" "$fw/Versions/A/Resources/"
-		done
+		tidy_framework "$fw"
 		codesign --force --sign - "$fw" >/dev/null 2>&1 ||
 			echo "stage-app: WARN: could not sign $(basename "$fw")" >&2
 	done

@@ -64,12 +64,14 @@ printf 'set a 1 // note; x\n\nset b 2   \n' > "$r/scripts/bundle/autoexec-ppc750
 echo icon > "$r/MacOSX/QuakeSpasm.icns"; echo l > "$r/MacOSX/English.lproj/x"
 echo d > "$r/MacOSX/codecs/lib/libx.dylib"; echo s > "$r/MacOSX/SDL.framework/Versions/A/SDL"
 ln -s A "$r/MacOSX/SDL.framework/Versions/Current"
+echo rm > "$r/MacOSX/SDL.framework/ReadMe.txt"; ln -s Versions/Current/SDL "$r/MacOSX/SDL.framework/SDL"
 echo pak > "$r/Quake/quakespasm.pak"; echo fatbinary > "$r/build/quakespasm-fat"
 
 app="$tmp/out/Quakespasm.app"
 bash -c '. "$1/scripts/stage-app.sh"; stage_app "$2" "$1/build/quakespasm-fat" vtest' _ "$r" "$app" >/dev/null || bad "stage_app failed"
 [ "$(cat "$app/Contents/MacOS/quakespasm")" = fatbinary ] && [ -x "$app/Contents/MacOS/quakespasm" ] && [ -f "$app/Contents/MacOS/libx.dylib" ] && [ -f "$app/Contents/Resources/QuakeSpasm.icns" ] && ok "stage_app lays out the bundle" || bad "stage_app layout"
 [ -L "$app/Contents/MacOS/SDL.framework/Versions/Current" ] && ok "stage_app keeps framework symlinks" || bad "framework symlink flattened"
+fw="$app/Contents/MacOS/SDL.framework"; [ ! -e "$fw/ReadMe.txt" ] && [ -f "$fw/Versions/A/Resources/ReadMe.txt" ] && [ -L "$fw/SDL" ] && ok "stage_app moves loose framework-root files into Versions/A/Resources, even with no codesign" || bad "framework root not tidied: $(ls "$fw")"
 [ "$(cat "$app/Contents/Resources/autoexec-ppc750.cfg")" = "$(printf 'set a 1\nset b 2')" ] && ok "autoexec cfgs ship comment-stripped" || bad "autoexec strip: $(cat "$app/Contents/Resources/autoexec-ppc750.cfg")"
 [ "$(grep -c 'oldmac-vtest\|<string>vtest' "$app/Contents/Info.plist")" = 2 ] && grep -q '<key>CFBundleVersion' "$app/Contents/Info.plist" && ok "stage_app stamps both version keys in the plist" || bad "plist version stamp: $(cat "$app/Contents/Info.plist")"
 
