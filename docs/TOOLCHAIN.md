@@ -27,3 +27,9 @@ Load-bearing flags, not noise:
 ## Bundle
 
 `Info.plist`, nib, source patches, `install_name_tool` fixup, layout and icon: ADR 0010. SDL rebuild recipes: [`SDL-rebuild.md`](../MacOSX/SDL-rebuild.md), once per version bump.
+
+## Codec dylibs: x86_64 slices built against the 10.10 SDK
+Notarisation rejects x86_64 slices linked against an SDK older than 10.9. The six codec dylibs (libogg, libvorbis, libvorbisfile, libFLAC, libmad, libopus) in `MacOSX/codecs/lib` were built with the 10.8 SDK, so their x86_64 slices are rebuilt from the same source versions (libogg 1.3.2, libvorbis 1.3.5, FLAC 1.3.0, libmad 0.15.1b, opus 1.0.3) and the same install names, with `-isysroot MacOSX10.10.sdk -mmacosx-version-min=10.6`. The slices still run on Snow Leopard and Lion; their version command now reads minos 10.6, sdk 10.10.
+
+`scripts/rebuild-codecs-x86_64.sh build` does it on a Mac with Xcode and the SDK (tarballs are sha256-pinned in the script), then `splice` puts each new slice into the fat dylib; the ppc, i386 and arm64 slices stay byte-identical. The script refuses a lib whose libSystem is not 1213.0.0 (the SDK was not applied) or that has no version command. Check the result with `scripts/macho-versions.py` from the build-host repo. Never edit the sdk field after the link.
+Apple's SDK is licensed for Apple hardware only; never put it on a Linux host.
