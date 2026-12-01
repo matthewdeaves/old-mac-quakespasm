@@ -277,14 +277,16 @@ A G4 on Panther and an Intel Mac on Snow Leopard should both work, but neither
 has been run on real hardware - there is no such machine here to try it on. The
 G5 line is a genuine floor, not an untested gap: its slice needs 10.5.
 
-32-bit Intel Macs (Core Solo / Core Duo) run the i386 slice on 10.4.11 Tiger or later (untested on hardware).
+32-bit Intel Macs (Core Solo / Core Duo) run the i386 slice on 10.4.11 Tiger or later (on hardware, run only under arch -i386 on a 64-bit Intel Mac).
 Apple Silicon Macs run the native arm64 slice (macOS 11 or later).
 
 WHAT'S NEW in $VERSION
 ----------------------
+* Signed with a Developer ID and notarised by Apple, so modern macOS opens it
+  without a security warning.
+* The Intel slices are rebuilt against the Mac OS X 10.10 SDK, with the same
+  minimum systems as before (10.4 Tiger for 32-bit, 10.6 for 64-bit Intel).
 * A native Apple Silicon (arm64) slice, so M-series Macs no longer need Rosetta 2.
-* Core controls (W/S, arrows, jump, fire, weapon keys, mouse look) are bound on
-  every launch, so a saved config can no longer leave you without them.
 
 INSTALL
 -------

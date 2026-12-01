@@ -42,6 +42,24 @@ QS_PORT_VERSION="${QS_PORT_VERSION:-$(git -C "$REPO_ROOT" describe --tags --matc
 OBJCFLAGS=""
 STRIP="strip -S"
 
+# Intel slices: Xcode 4.6.3's clang 4.2 and ld64-136 against the real MacOSX10.10.sdk on the
+# build mini, so each slice carries an honest version load command (sdk 10.10) for Developer ID
+# notarisation; the floors (VMIN) are unchanged. $HOME is the build host's: SYSROOT reaches the
+# remote shell inside double quotes, which expands it. INTEL_SDK_PREP runs there before make and
+# writes a shadow NSObjCRuntime.h (found first via -I, outside the SDK): clang 4.2 cannot parse
+# the 10.10 Foundation headers (NS_RETURNS_INNER_POINTER on @property, an ARC-only macro; this
+# code is not ARC). Lion's /usr/bin install_name_tool, otool and strip predate the load commands ld64-136
+# writes, so the Intel targets use Xcode's. BUGFIXES.md "Notarisation: Intel slices against the 10.10 SDK".
+# shellcheck disable=SC2016
+INTEL_SDK='$HOME/local/sdks/MacOSX10.10.sdk'
+# shellcheck disable=SC2016
+INTEL_SYSROOT='-isysroot $HOME/local/sdks/MacOSX10.10.sdk -I$HOME/oldmac/quakespasm-sdk1010-ovl'
+INTEL_CC=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang
+INTEL_TOOLS=/Applications/Xcode.app/Contents/Developer/usr/bin
+# shellcheck disable=SC2016
+INTEL_SDK_PREP='mkdir -p "$HOME/oldmac/quakespasm-sdk1010-ovl/Foundation" && sed "s/^\(#define NS_RETURNS_INNER_POINTER\).*/\1/" "$HOME/local/sdks/MacOSX10.10.sdk/System/Library/Frameworks/Foundation.framework/Headers/NSObjCRuntime.h" > "$HOME/oldmac/quakespasm-sdk1010-ovl/Foundation/NSObjCRuntime.h"'
+SDK_PREP=""
+MACHO_TOOLS=/usr/bin
 case "$TARGET" in
   g3|g4|g5)
     MACH_TYPE=ppc
@@ -74,17 +92,20 @@ case "$TARGET" in
     fi
     ;;
   lion)
-    # Native x86_64 on Lion with clang, default SDK. -Qunused-arguments silences
+    # Native x86_64 on Lion, against the real MacOSX10.10.sdk (see INTEL_* above). -Qunused-arguments silences
     # clang's noise about gcc-only flags. min-10.6, not 10.7 (issue #4): dyld
     # grades by CPU alone, so a 64-bit Intel Mac on Snow Leopard is handed this
     # slice. Built correct for 10.6, run only on 10.7: no Snow Leopard Mac to test.
     MACH_TYPE=x86_64
-    CC=/usr/bin/clang
-    SDK=""
+    CC="$INTEL_CC"
+    SDK="$INTEL_SDK"
     VMIN=10.6
     CPUFLAGS='-arch x86_64 -mmacosx-version-min=10.6 -O3 -Qunused-arguments'
     EXTRA_LDFLAGS=''
-    SYSROOT=""
+    SYSROOT="$INTEL_SYSROOT"
+    SDK_PREP="$INTEL_SDK_PREP"
+    MACHO_TOOLS="$INTEL_TOOLS"
+    STRIP="$INTEL_TOOLS/strip -S"
     ;;
   i386)
     # 32-bit-only Intel (the 2006 Core Solo/Duo Macs, up to 10.6.8). dyld never
@@ -92,10 +113,13 @@ case "$TARGET" in
     # because there is no lower Intel slice to catch a Tiger/Leopard one. Not tested
     # on hardware: no such Mac in the fleet.
     MACH_TYPE=x86
-    CC=/usr/bin/clang
-    SDK=""
+    CC="$INTEL_CC"
+    SDK="$INTEL_SDK"
     VMIN=10.4
-    SYSROOT=""
+    SYSROOT="$INTEL_SYSROOT"
+    SDK_PREP="$INTEL_SDK_PREP"
+    MACHO_TOOLS="$INTEL_TOOLS"
+    STRIP="$INTEL_TOOLS/strip -S"
     CPUFLAGS='-arch i386 -mmacosx-version-min=10.4 -O3 -Qunused-arguments'
     EXTRA_LDFLAGS=''
     ;;
@@ -121,7 +145,7 @@ rsync -av --partial --inplace --delete \
   "$REPO_ROOT/" "$BUILD_HOST:$REMOTE_TREE/" | tail -3
 
 echo "[build] compile $TARGET on $BUILD_HOST (SDK=${SDK:-default}, vmin=$VMIN, arch=$MACH_TYPE)"
-ssh $SSH_OPTS "$BUILD_HOST" "cd $REMOTE_TREE/Quake && \
+ssh $SSH_OPTS "$BUILD_HOST" "${SDK_PREP:+$SDK_PREP && }cd $REMOTE_TREE/Quake && \
   LOG=\$(mktemp -t qs-build) && \
   make -f Makefile.darwin clean >/dev/null 2>&1
   make -f Makefile.darwin MACH_TYPE=$MACH_TYPE -j2 \
@@ -135,15 +159,15 @@ ssh $SSH_OPTS "$BUILD_HOST" "cd $REMOTE_TREE/Quake && \
   RC=\$?
   if [ \$RC -ne 0 ]; then tail -30 \"\$LOG\"; rm -f \"\$LOG\"; exit \$RC; fi
   rm -f \"\$LOG\"
-  install_name_tool -change \
+  $MACHO_TOOLS/install_name_tool -change \
     @executable_path/../Frameworks/SDL.framework/Versions/A/SDL \
     @executable_path/SDL.framework/Versions/A/SDL \
     quakespasm
   # Verify the result, not the exit code: install_name_tool exits nonzero
   # when the path was already right.
-  if ! otool -L quakespasm | grep -q '@executable_path/SDL.framework/Versions/A/SDL'; then
+  if ! $MACHO_TOOLS/otool -L quakespasm | grep -q '@executable_path/SDL.framework/Versions/A/SDL'; then
     echo 'install_name_tool fixup failed AND the SDL path is not already correct' >&2
-    otool -L quakespasm >&2
+    $MACHO_TOOLS/otool -L quakespasm >&2
     exit 1
   fi
   mv quakespasm quakespasm-$TARGET"
