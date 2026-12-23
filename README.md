@@ -1,80 +1,79 @@
-# QuakeSpasm: old-Mac port
+# Quake for old Macs
 
-[QuakeSpasm](https://github.com/sezero/quakespasm), the NetQuake engine, as one app for PowerPC, Intel and Apple Silicon Macs, from Mac OS X 10.3.9 Panther to current macOS. On start it reads the Mac model (`sysctl hw.model`) and applies per-machine settings; every setting is a runtime cvar.
+![A grunt in Quake, on a G4 Mac mini](docs/images/readme/quake-1.jpg)
 
-## Latest release
+Quake for PowerPC, Intel and Apple Silicon Macs, from Mac OS X 10.3.9 Panther to today's macOS. It is one app built on [QuakeSpasm](https://github.com/sezero/quakespasm), and it picks settings to suit the Mac it is running on.
 
-[Latest release](https://github.com/matthewdeaves/old-mac-quakespasm/releases/latest), disk image `QuakeSpasm-<version>-Classic-Mac.dmg`. One DMG covers every supported Mac.
+## Download
 
-From 1.15.25 the app is signed with a Developer ID and notarised by Apple. Earlier releases are ad-hoc signed only.
+**[Get the latest release](https://github.com/matthewdeaves/old-mac-quakespasm/releases/latest)** and pick `QuakeSpasm-<version>-Classic-Mac.dmg`.
 
-## Supported Macs
+The one disk image works on every Mac listed below. It is signed and notarised by Apple, so it opens normally on new Macs too.
 
-The app is one binary with a slice per CPU family. The CPU alone selects the slice, so a Mac whose OS is older than its slice needs will not launch it.
+## Which Macs
 
-| CPU | Slice | OS needed |
-|---|---|---|
-| G3 | `ppc750` | Mac OS X 10.3.9 or later |
-| G4 | `ppc7400` (AltiVec) | Mac OS X 10.3.9 or later |
-| G5 | `ppc970` | Mac OS X 10.3.9 or later |
-| Intel 32-bit (Core Solo / Duo) | `i386` | Mac OS X 10.4 or later |
-| Intel 64-bit | `x86_64` | Mac OS X 10.6 or later |
-| Apple Silicon | `arm64` | macOS 11 or later |
+| Mac | System |
+|---|---|
+| PowerPC G3, G4 and G5 | Mac OS X 10.3.9 or later |
+| 32-bit Intel (Core Solo, Core Duo) | Mac OS X 10.4 or later |
+| 64-bit Intel | Mac OS X 10.6 or later |
+| Apple Silicon (M1 and later) | macOS 11 or later |
 
-The 32-bit Intel slice has run only under `arch -i386` on a 64-bit Intel Mac (Snow Leopard); no 32-bit-only Intel Mac is in the fleet. Since 1.15.26 every Intel slice is built against the Mac OS X 10.10 SDK, with the same minimum systems (10.4 for i386, 10.6 for x86_64). A G4 on Panther has not been run on hardware.
-
-On the GeForce 9400, the GLSL alias-model renderer is off by default because it caused GPU faults and could panic the Mac; `-glslalias` turns it on.
-
-## Game data
-
-Your own Quake data goes in `Quakespasm/id1/` (lower case), named exactly:
-
-- `pak0.pak` (shareware or registered)
-- `pak1.pak` (registered only)
-
-No game data is in the DMG. Registered Quake is sold on Steam and GOG.
+What has been tested on real Macs is in [docs/SUPPORT.md](docs/SUPPORT.md).
 
 ## Install
 
-1. Open the DMG and drag the whole `Quakespasm` folder (not only the `.app`) to `/Applications`. It holds `Quakespasm.app`, `quakespasm.pak` and an empty `id1/`.
-2. Put the game data in its `id1/` folder.
-3. Double-click `Quakespasm.app`.
+1. Open the disk image and drag the whole `Quakespasm` folder to Applications.
+2. Copy your Quake data into the `id1` folder inside it: `pak0.pak`, and `pak1.pak` if you own the full game. File names must be lower case.
+3. Open `Quakespasm.app`.
 
-If you keep the folder on the Desktop, macOS asks for folder access on each launch of an app it cannot identify consistently; `/Applications` avoids the prompt.
+The game data is not included. The shareware `pak0.pak` works, and the full game is sold on Steam and GOG.
 
-## Controls and fullscreen
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/readme/quake-5.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+<td width="50%"><img src="docs/images/readme/quake-2.jpg" alt="Power Mac G4"><br>Power Mac G4</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/readme/quake-7.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+<td width="50%"><img src="docs/images/readme/quake-3.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/readme/quake-4.jpg" alt="Intel Mac mini"><br>Intel Mac mini</td>
+<td width="50%"><img src="docs/images/readme/quake-menu.jpg" alt="Intel Mac mini, OS X Lion"><br>Intel Mac mini, OS X Lion</td>
+</tr>
+</table>
+
+## Controls
 
 | Action | Keys |
 |---|---|
-| Move | W / S, UP / DOWN |
-| Strafe | A / D, LEFT / RIGHT, `,` / `.` |
-| Jump (swim up) | SPACE |
-| Crouch (swim down) | C |
-| Run | SHIFT |
-| Fire | MOUSE1, CTRL |
-| Jump | MOUSE2 |
-| Weapons | 1-8, mouse wheel, `/` |
-| Scores / chat | TAB / T |
-| Menu / console | ESC / `` ` `` or `~` |
-| Quick save / load | F6 / F9 |
-| Screenshot | F12 |
+| Move and strafe | W A S D |
+| Look | Mouse |
+| Fire | Left mouse button, Ctrl |
+| Jump | Space, right mouse button |
+| Weapons | 1 to 8, mouse wheel |
+| Quick save, quick load | F6, F9 |
+| Menu, console | Esc, `` ` `` |
 
-Mouse look is always on, not inverted, sensitivity 3. Rebind in Options > Controls; changes are saved to `id1/config.cfg`. The full list is in [`docs/CONTROLS.md`](docs/CONTROLS.md).
+You can change these in Options > Controls. The full list is in [docs/CONTROLS.md](docs/CONTROLS.md).
 
-The game starts fullscreen at the desktop's current resolution, without a display mode switch. The exception is the G3, which starts at 800x600. On a G3 or G5 the video mode is locked: to play windowed, change it in Options and restart.
+The game starts full screen at your desktop's resolution, or 800x600 on a G3.
 
-## Multiplayer and Linux server
+## Multiplayer
 
-The in-game server browser queries DPMaster. In-protocol map download exists and is off by default (`allow_download 0`).
+Find games with the built-in server browser. There is also a Linux server to run your own: see [server/README.md](server/README.md) before you put one on the internet.
 
-A headless Linux dedicated server (x86_64 and aarch64, glibc 2.31 or newer) is built from the same tree and released separately as `server-v*`. It ships no game data. NetQuake has no password and no rcon, so read [`server/README.md`](server/README.md) before exposing it.
+## Building it yourself
 
-## Build
+Start with [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), then [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) and [docs/RELEASE.md](docs/RELEASE.md).
 
-Build with `Quake/Makefile.darwin`, not the Xcode project. See [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) and [`docs/RELEASE.md`](docs/RELEASE.md).
+## Licence and credits
 
-## License
+GPL-2.0 or later, the same as QuakeSpasm: see [LICENSE.txt](LICENSE.txt). Thanks to id Software, John Fitzgibbons (FitzQuake) and the [QuakeSpasm developers](https://github.com/sezero/quakespasm). The app includes SDL 1.2.15 (LGPL-2.1) and, for Apple Silicon, SDL 2.32.4 (zlib licence).
 
-GPL-2.0-or-later, inherited from upstream QuakeSpasm; see [`LICENSE.txt`](LICENSE.txt). Credit: id Software, John Fitzgibbons (FitzQuake), and the [QuakeSpasm developers](https://github.com/sezero/quakespasm). Bundled SDL 1.2.15 is LGPL-2.1; the SDL2 2.32.4 build (arm64 only) is zlib.
+## More games for old Macs
 
-Sister ports: [Quake II](https://github.com/matthewdeaves/old-mac-quake2), [Quake III Arena](https://github.com/matthewdeaves/old-mac-quake3).
+[Quake II](https://github.com/matthewdeaves/old-mac-quake2), [Quake III Arena](https://github.com/matthewdeaves/old-mac-quake3), [Half-Life](https://github.com/matthewdeaves/old-mac-half-life-1), [Marathon](https://github.com/matthewdeaves/alephone)
